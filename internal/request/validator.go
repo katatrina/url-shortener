@@ -93,7 +93,7 @@ func mapTag(tag string) apperror.FieldErrorCode {
 	switch tag {
 	case "required":
 		return apperror.FieldCodeRequired
-	case "ascii_email", "http_url", "slug":
+	case "ascii_email", "http_url", "slug", "startsnotwith":
 		return apperror.FieldCodeFormatInvalid
 	case "min", "gte":
 		return apperror.FieldCodeTooShort
@@ -117,7 +117,8 @@ var messages = map[string]string{
 	"max":         "{field} must be at most {param} characters",
 	"max_bytes":   "{field} is too long",
 	// "strong_password": "{field} must include an uppercase letter, a lowercase letter, a number, and a special character", // disabled: relaxed password policy
-	"slug": "{field} must contain only letters, digits, '-' or '_'",
+	"slug":          "{field} must contain only letters, digits, '-' or '_'",
+	"startsnotwith": "{field} must not start with '{param}'",
 }
 
 func messageFor(e validator.FieldError) string {

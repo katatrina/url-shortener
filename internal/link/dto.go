@@ -8,7 +8,7 @@ import (
 type CreateLinkRequest struct {
 	DestinationURL string  `json:"destinationUrl" validate:"required,http_url,max=2048"`
 	Title          string  `json:"title" validate:"omitempty,max=255"`
-	Slug           *string `json:"slug" validate:"omitnil,min=3,max=30,slug"`
+	Slug           *string `json:"slug" validate:"omitnil,min=4,max=30,slug,startsnotwith=_"`
 }
 
 func (r *CreateLinkRequest) Normalize() {
