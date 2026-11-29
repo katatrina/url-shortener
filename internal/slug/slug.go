@@ -7,18 +7,32 @@ import (
 
 const defaultLength = 7
 
-const base62Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+// base36Alphabet holds lowercase letters and digits only,
+// since slugs are case-insensitive.
+const base36Alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
 
-// Generate returns a random base62 slug of defaultLength characters.
+// maxUnbiasedByte is the largest multiple of len(base36Alphabet) that fits in a byte.
+// Bytes at or above it are rejected to avoid modulo bias.
+const maxUnbiasedByte = 256 - 256%len(base36Alphabet) // 252
+
+// Generate returns a random base36 slug of defaultLength characters.
 func Generate() string {
-	bytes := make([]byte, defaultLength)
-	// crypto/rand.Read never returns an error (Go 1.24+).
-	_, _ = rand.Read(bytes)
+	buf := make([]byte, defaultLength)
 
 	var sb strings.Builder
 	sb.Grow(defaultLength)
-	for _, b := range bytes {
-		sb.WriteByte(base62Alphabet[int(b)%len(base62Alphabet)])
+	for sb.Len() < defaultLength {
+		// crypto/rand.Read never returns an error (Go 1.24+).
+		_, _ = rand.Read(buf)
+		for _, b := range buf {
+			if int(b) >= maxUnbiasedByte {
+				continue
+			}
+			sb.WriteByte(base36Alphabet[int(b)%len(base36Alphabet)])
+			if sb.Len() == defaultLength {
+				break
+			}
+		}
 	}
 
 	return sb.String()
