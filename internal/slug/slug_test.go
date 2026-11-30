@@ -13,8 +13,8 @@ func TestGenerate(t *testing.T) {
 	}
 
 	for i := 0; i < len(s); i++ {
-		if !strings.ContainsRune(base62Alphabet, rune(s[i])) {
-			t.Errorf("Generate() = %q contains non-base62 byte %q", s, s[i])
+		if !strings.ContainsRune(base36Alphabet, rune(s[i])) {
+			t.Errorf("Generate() = %q contains non-base36 byte %q", s, s[i])
 		}
 	}
 

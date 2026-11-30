@@ -81,6 +81,10 @@ func (s *Service) createWithGeneratedSlug(ctx context.Context, arg CreateLinkPar
 }
 
 func (s *Service) createWithCustomSlug(ctx context.Context, arg CreateLinkParams) (*Link, error) {
+	if isReservedSlug(*arg.Slug) {
+		return nil, ErrSlugExists
+	}
+
 	id, _ := uuid.NewV7()
 	link, err := s.linkRepo.Insert(ctx, InsertLinkCommand{
 		ID:             id.String(),
