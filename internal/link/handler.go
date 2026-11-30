@@ -14,6 +14,7 @@ import (
 	"github.com/katatrina/url-shortener/internal/request"
 	"github.com/katatrina/url-shortener/internal/response"
 	"github.com/katatrina/url-shortener/internal/router/middleware"
+	"github.com/katatrina/url-shortener/internal/slug"
 )
 
 type ClickRecorder interface {
@@ -158,9 +159,15 @@ func (h *Handler) DeleteLink(c *gin.Context) error {
 }
 
 func (h *Handler) Redirect(c *gin.Context) {
-	slug := c.Param("slug")
+	rawSlug := c.Param("slug")
 
-	link, err := h.linkSvc.ResolveSlug(c.Request.Context(), slug)
+	// Charset check only; length and reserved rules apply to creation, not lookup.
+	if !slug.IsValid(rawSlug) {
+		c.String(http.StatusNotFound, "Link not found")
+		return
+	}
+
+	link, err := h.linkSvc.ResolveSlug(c.Request.Context(), rawSlug)
 	if err != nil {
 		if errors.Is(err, ErrLinkNotFound) {
 			c.String(http.StatusNotFound, "Link not found")
@@ -168,7 +175,7 @@ func (h *Handler) Redirect(c *gin.Context) {
 		}
 
 		slog.ErrorContext(c.Request.Context(), "redirect lookup failed",
-			slog.String("slug", slug),
+			slog.String("slug", rawSlug),
 			slog.Any("error", err),
 		)
 		c.String(http.StatusInternalServerError, "Something went wrong")
