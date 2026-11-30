@@ -17,7 +17,7 @@ Table "users" {
 Table "links" {
   "id" uuid [pk, not null]
   "user_id" uuid [not null]
-  "slug" text [unique, not null]
+  "slug" text [not null]
   "destination_url" text [not null]
   "title" text [not null, default: '']
   "is_custom_slug" bool [not null, default: false]

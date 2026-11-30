@@ -41,7 +41,7 @@ func (r *Repository) Insert(ctx context.Context, arg InsertLinkCommand) (*Link, 
 	link, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Link])
 	if err != nil {
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
-			if pgErr.Code == "23505" && pgErr.ConstraintName == "links_slug_key" {
+			if pgErr.Code == "23505" && pgErr.ConstraintName == "links_slug_lower_key" {
 				return nil, ErrSlugExists
 			}
 		}
@@ -94,7 +94,7 @@ func (r *Repository) FindRowBySlug(ctx context.Context, slug string) (*LinkRow, 
 	query := `
 		SELECT id, user_id, slug, destination_url, title, is_custom_slug, created_at, updated_at
 		FROM links
-		WHERE slug = $1
+		WHERE lower(slug) = lower($1)
 	`
 
 	rows, _ := r.db.Query(ctx, query, slug)
