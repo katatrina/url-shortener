@@ -14,12 +14,13 @@ import (
 	_ "time/tzdata"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/katatrina/url-shortener/internal/auth"
 	"github.com/katatrina/url-shortener/internal/click"
 	"github.com/katatrina/url-shortener/internal/config"
 	"github.com/katatrina/url-shortener/internal/link"
 	"github.com/katatrina/url-shortener/internal/logger"
 	"github.com/katatrina/url-shortener/internal/router"
-	"github.com/katatrina/url-shortener/internal/token"
+	"github.com/katatrina/url-shortener/internal/session"
 	"github.com/katatrina/url-shortener/internal/user"
 )
 
@@ -89,12 +90,14 @@ func run() error {
 		close(pipelineDone)
 	}()
 
-	tokenIssuer := token.NewIssuer(cfg.JWTSecret, cfg.JWTTTL)
-	userHandler := user.NewHandler(user.NewService(user.NewRepository(db), tokenIssuer))
+	sessionSvc := session.NewService(session.NewRepository(db), cfg.SessionTTL)
+	userSvc := user.NewService(user.NewRepository(db))
+	authHandler := auth.NewHandler(auth.NewService(userSvc, sessionSvc))
+	userHandler := user.NewHandler(userSvc)
 	linkSvc := link.NewService(link.NewRepository(db), cfg.MaxLinksPerUser)
 	linkHandler := link.NewHandler(linkSvc, cfg.ShortURLBase, clickPipeline)
 
-	r := router.New(cfg, userHandler, linkHandler, tokenIssuer)
+	r := router.New(cfg, authHandler, userHandler, linkHandler, sessionSvc)
 
 	srv := &http.Server{
 		Addr:    ":8080",

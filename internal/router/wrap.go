@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/katatrina/url-shortener/internal/apperror"
+	"github.com/katatrina/url-shortener/internal/auth"
 	"github.com/katatrina/url-shortener/internal/link"
 	"github.com/katatrina/url-shortener/internal/response"
 	"github.com/katatrina/url-shortener/internal/user"
@@ -32,7 +33,7 @@ func writeError(c *gin.Context, err error) {
 	case errors.Is(err, user.ErrEmailExists):
 		response.Fail(c, apperror.New(http.StatusConflict,
 			apperror.CodeEmailAlreadyExists, "Email already exists"))
-	case errors.Is(err, user.ErrCredentialsIncorrect):
+	case errors.Is(err, auth.ErrCredentialsIncorrect):
 		response.Fail(c, apperror.New(http.StatusUnauthorized,
 			apperror.CodeCredentialsIncorrect, "Incorrect email or password"))
 	case errors.Is(err, link.ErrSlugExists):

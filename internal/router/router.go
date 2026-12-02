@@ -5,23 +5,25 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/katatrina/url-shortener/internal/auth"
 	"github.com/katatrina/url-shortener/internal/config"
 	"github.com/katatrina/url-shortener/internal/link"
 	"github.com/katatrina/url-shortener/internal/router/middleware"
-	"github.com/katatrina/url-shortener/internal/token"
+	"github.com/katatrina/url-shortener/internal/session"
 	"github.com/katatrina/url-shortener/internal/user"
 )
 
 func New(
 	cfg *config.Config,
+	authHandler *auth.Handler,
 	userHandler *user.Handler,
 	linkHandler *link.Handler,
-	tokenIssuer *token.Issuer,
+	sessionSvc *session.Service,
 ) http.Handler {
 	gin.SetMode(gin.ReleaseMode)
 
 	redirect := newRedirectEngine(cfg, linkHandler)
-	api := newAPIEngine(cfg, userHandler, linkHandler, tokenIssuer)
+	api := newAPIEngine(cfg, authHandler, userHandler, linkHandler, sessionSvc)
 
 	mux := http.NewServeMux()
 	mux.Handle(cfg.RedirectHost+"/", redirect)
@@ -48,9 +50,10 @@ func newRedirectEngine(cfg *config.Config, linkHandler *link.Handler) *gin.Engin
 
 func newAPIEngine(
 	cfg *config.Config,
+	authHandler *auth.Handler,
 	userHandler *user.Handler,
 	linkHandler *link.Handler,
-	tokenIssuer *token.Issuer,
+	sessionSvc *session.Service,
 ) *gin.Engine {
 	r := newEngine(cfg)
 	r.RedirectTrailingSlash = false
@@ -60,16 +63,19 @@ func newAPIEngine(
 	r.Use(middleware.CORS(cfg.AllowedOrigins...))
 	r.Use(middleware.Recovery())
 
-	auth := r.Group("/auth")
+	authGroup := r.Group("/auth")
 	{
-		auth.POST("/signup", wrap(userHandler.Signup))
-		auth.POST("/login", wrap(userHandler.Login))
+		authGroup.POST("/signup", wrap(authHandler.Signup))
+		authGroup.POST("/login", wrap(authHandler.Login))
+		authGroup.POST("/logout", wrap(authHandler.Logout))
 	}
 
-	r.GET("/me", middleware.Auth(tokenIssuer), wrap(userHandler.GetMe))
+	requireAuth := middleware.Auth(sessionSvc)
+
+	r.GET("/me", requireAuth, wrap(userHandler.GetMe))
 
 	links := r.Group("/links")
-	links.Use(middleware.Auth(tokenIssuer))
+	links.Use(requireAuth)
 	{
 		links.POST("", wrap(linkHandler.CreateLink))
 		links.GET("", wrap(linkHandler.ListLinks))

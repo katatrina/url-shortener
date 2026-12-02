@@ -19,6 +19,8 @@ func CORS(allowedOrigins ...string) gin.HandlerFunc {
 		_, originAllowed := allowed[origin]
 		if originAllowed {
 			c.Header("Access-Control-Allow-Origin", origin)
+			// Lets the browser send and receive the session cookie.
+			c.Header("Access-Control-Allow-Credentials", "true")
 		}
 
 		// A CORS preflight is precisely an OPTIONS request carrying
@@ -30,7 +32,7 @@ func CORS(allowedOrigins ...string) gin.HandlerFunc {
 			// Preflight-only response headers; pointless on actual responses.
 			if originAllowed {
 				c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-				c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+				c.Header("Access-Control-Allow-Headers", "Content-Type")
 				c.Header("Access-Control-Max-Age", "86400")
 			}
 

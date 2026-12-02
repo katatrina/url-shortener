@@ -34,8 +34,7 @@ type Config struct {
 	Env         Environment   `env:"ENV,required"`
 	DatabaseURL string        `env:"DATABASE_URL,required"`
 	LogLevel    string        `env:"LOG_LEVEL,required"`
-	JWTSecret   string        `env:"JWT_SECRET,required"`
-	JWTTTL      time.Duration `env:"JWT_TTL,required"`
+	SessionTTL  time.Duration `env:"SESSION_TTL" envDefault:"168h"`
 
 	// ShortURLBase is the public origin short links are built on (scheme + host,
 	// no trailing path), e.g. "https://short.example".
@@ -69,6 +68,10 @@ func (c *Config) Validate() error {
 	case "debug", "info", "warn", "error":
 	default:
 		return fmt.Errorf("invalid LOG_LEVEL %q", c.LogLevel)
+	}
+
+	if c.SessionTTL <= 0 {
+		return fmt.Errorf("SESSION_TTL must be positive, got %s", c.SessionTTL)
 	}
 
 	if c.MaxLinksPerUser < 1 {
@@ -105,7 +108,7 @@ func (c *Config) Log() {
 		slog.String("REDIRECT_HOST", c.RedirectHost),
 		slog.String("TRUSTED_PLATFORM", c.TrustedPlatform),
 		slog.Any("ALLOWED_ORIGINS", c.AllowedOrigins),
-		slog.Duration("JWT_TTL", c.JWTTTL),
+		slog.Duration("SESSION_TTL", c.SessionTTL),
 		slog.Int("MAX_LINKS_PER_USER", c.MaxLinksPerUser),
 	)
 }

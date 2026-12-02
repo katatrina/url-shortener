@@ -1,52 +1,42 @@
 package middleware
 
 import (
+	"errors"
+	"log/slog"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/katatrina/url-shortener/internal/apperror"
 	"github.com/katatrina/url-shortener/internal/response"
-	"github.com/katatrina/url-shortener/internal/token"
+	"github.com/katatrina/url-shortener/internal/session"
 )
 
-const ctxKeyUserID = "userID"
-
-func Auth(tokenIssuer *token.Issuer) gin.HandlerFunc {
+func Auth(sessionSvc *session.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		authHeader := c.GetHeader("Authorization")
-		if authHeader == "" {
+		ctx := c.Request.Context()
+
+		token, ok := session.TokenFromRequest(c.Request)
+		if !ok {
 			response.Fail(c, apperror.New(http.StatusUnauthorized, apperror.CodeUnauthorized,
-				"Authorization header is required"))
+				"Authentication required"))
 			c.Abort()
 			return
 		}
 
-		parts := strings.SplitN(authHeader, " ", 2)
-		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-			response.Fail(c, apperror.New(http.StatusUnauthorized, apperror.CodeUnauthorized,
-				"Authorization header format must be 'Bearer {token}'"))
-			c.Abort()
-			return
-		}
-
-		userID, err := tokenIssuer.Verify(parts[1])
+		userID, err := sessionSvc.Verify(ctx, token)
 		if err != nil {
-			response.Fail(c, apperror.New(http.StatusUnauthorized, apperror.CodeUnauthorized,
-				"Invalid or expired token"))
+			if errors.Is(err, session.ErrSessionNotFound) {
+				response.Fail(c, apperror.New(http.StatusUnauthorized, apperror.CodeUnauthorized,
+					"Invalid or expired session"))
+			} else {
+				slog.ErrorContext(ctx, "verify session failed", slog.Any("error", err))
+				response.Internal(c)
+			}
 			c.Abort()
 			return
 		}
 
-		c.Set(ctxKeyUserID, userID)
+		c.Request = c.Request.WithContext(session.WithUserID(ctx, userID))
 		c.Next()
 	}
-}
-
-func UserID(c *gin.Context) string {
-	userID, ok := c.Value(ctxKeyUserID).(string)
-	if !ok {
-		panic("UserID() called without Auth middleware in the chain")
-	}
-	return userID
 }

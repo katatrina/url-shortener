@@ -37,7 +37,7 @@ func (r *Repository) Insert(ctx context.Context, arg InsertUserCommand) (*User, 
 	user, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[User])
 	if err != nil {
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
-			if pgErr.Code == "23505" && pgErr.ConstraintName == "users_email_key" {
+			if pgErr.Code == "23505" && pgErr.ConstraintName == "users_email_lower_key" {
 				return nil, ErrEmailExists
 			}
 		}
@@ -51,7 +51,7 @@ func (r *Repository) FindByEmail(ctx context.Context, email string) (*User, erro
 	query := `
 		SELECT id, email, full_name, password_hash, created_at, updated_at
 		FROM users
-		WHERE email = $1
+		WHERE lower(email) = $1
 	`
 
 	rows, _ := r.db.Query(ctx, query, email)

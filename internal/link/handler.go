@@ -13,7 +13,7 @@ import (
 	"github.com/katatrina/url-shortener/internal/click"
 	"github.com/katatrina/url-shortener/internal/request"
 	"github.com/katatrina/url-shortener/internal/response"
-	"github.com/katatrina/url-shortener/internal/router/middleware"
+	"github.com/katatrina/url-shortener/internal/session"
 	"github.com/katatrina/url-shortener/internal/slug"
 )
 
@@ -36,13 +36,15 @@ func NewHandler(svc *Service, shortURLBase string, clickRecorder ClickRecorder) 
 }
 
 func (h *Handler) CreateLink(c *gin.Context) error {
+	ctx := c.Request.Context()
+
 	var req CreateLinkRequest
 	if err := request.ShouldBindJSON(c, &req); err != nil {
 		return err
 	}
 
-	link, err := h.linkSvc.CreateLink(c.Request.Context(), CreateLinkParams{
-		UserID:         middleware.UserID(c),
+	link, err := h.linkSvc.CreateLink(ctx, CreateLinkParams{
+		UserID:         session.UserID(ctx),
 		DestinationURL: req.DestinationURL,
 		Title:          req.Title,
 		Slug:           req.Slug,
@@ -57,7 +59,9 @@ func (h *Handler) CreateLink(c *gin.Context) error {
 }
 
 func (h *Handler) ListLinks(c *gin.Context) error {
-	links, err := h.linkSvc.ListLinks(c.Request.Context(), middleware.UserID(c))
+	ctx := c.Request.Context()
+
+	links, err := h.linkSvc.ListLinks(ctx, session.UserID(ctx))
 	if err != nil {
 		return err
 	}
@@ -68,12 +72,14 @@ func (h *Handler) ListLinks(c *gin.Context) error {
 }
 
 func (h *Handler) GetLink(c *gin.Context) error {
+	ctx := c.Request.Context()
+
 	id, err := parseLinkID(c.Param("id"))
 	if err != nil {
 		return err
 	}
 
-	link, err := h.linkSvc.GetLink(c.Request.Context(), id, middleware.UserID(c))
+	link, err := h.linkSvc.GetLink(ctx, id, session.UserID(ctx))
 	if err != nil {
 		return err
 	}
@@ -84,6 +90,8 @@ func (h *Handler) GetLink(c *gin.Context) error {
 }
 
 func (h *Handler) GetLinkStats(c *gin.Context) error {
+	ctx := c.Request.Context()
+
 	id, err := parseLinkID(c.Param("id"))
 	if err != nil {
 		return err
@@ -99,9 +107,9 @@ func (h *Handler) GetLinkStats(c *gin.Context) error {
 		return err
 	}
 
-	stats, err := h.linkSvc.GetLinkStats(c.Request.Context(), GetLinkStatsParams{
+	stats, err := h.linkSvc.GetLinkStats(ctx, GetLinkStatsParams{
 		LinkID:   id,
-		UserID:   middleware.UserID(c),
+		UserID:   session.UserID(ctx),
 		Range:    rng,
 		Location: loc,
 	})
@@ -115,6 +123,8 @@ func (h *Handler) GetLinkStats(c *gin.Context) error {
 }
 
 func (h *Handler) UpdateLink(c *gin.Context) error {
+	ctx := c.Request.Context()
+
 	id, err := parseLinkID(c.Param("id"))
 	if err != nil {
 		return err
@@ -130,9 +140,9 @@ func (h *Handler) UpdateLink(c *gin.Context) error {
 			"At least one field must be provided with non-null value")
 	}
 
-	link, err := h.linkSvc.UpdateLink(c.Request.Context(), UpdateLinkParams{
+	link, err := h.linkSvc.UpdateLink(ctx, UpdateLinkParams{
 		ID:             id,
-		UserID:         middleware.UserID(c),
+		UserID:         session.UserID(ctx),
 		DestinationURL: req.DestinationURL,
 		Title:          req.Title,
 	})
@@ -146,12 +156,14 @@ func (h *Handler) UpdateLink(c *gin.Context) error {
 }
 
 func (h *Handler) DeleteLink(c *gin.Context) error {
+	ctx := c.Request.Context()
+
 	id, err := parseLinkID(c.Param("id"))
 	if err != nil {
 		return err
 	}
 
-	if err := h.linkSvc.DeleteLink(c.Request.Context(), id, middleware.UserID(c)); err != nil {
+	if err := h.linkSvc.DeleteLink(ctx, id, session.UserID(ctx)); err != nil {
 		return err
 	}
 
@@ -159,6 +171,7 @@ func (h *Handler) DeleteLink(c *gin.Context) error {
 }
 
 func (h *Handler) Redirect(c *gin.Context) {
+	ctx := c.Request.Context()
 	rawSlug := c.Param("slug")
 
 	// Charset check only; length and reserved rules apply to creation, not lookup.
@@ -167,14 +180,14 @@ func (h *Handler) Redirect(c *gin.Context) {
 		return
 	}
 
-	link, err := h.linkSvc.ResolveSlug(c.Request.Context(), rawSlug)
+	link, err := h.linkSvc.ResolveSlug(ctx, rawSlug)
 	if err != nil {
 		if errors.Is(err, ErrLinkNotFound) {
 			c.String(http.StatusNotFound, "Link not found")
 			return
 		}
 
-		slog.ErrorContext(c.Request.Context(), "redirect lookup failed",
+		slog.ErrorContext(ctx, "redirect lookup failed",
 			slog.String("slug", rawSlug),
 			slog.Any("error", err),
 		)
