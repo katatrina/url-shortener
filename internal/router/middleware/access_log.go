@@ -16,7 +16,6 @@ func AccessLog() gin.HandlerFunc {
 
 		c.Next() // ──── the rest of the request runs past this line ────
 
-		ctx := c.Request.Context()
 		status := c.Writer.Status()
 
 		attrs := []slog.Attr{
@@ -38,6 +37,6 @@ func AccessLog() gin.HandlerFunc {
 			level = slog.LevelWarn
 		}
 
-		slog.LogAttrs(ctx, level, "request completed", attrs...)
+		slog.LogAttrs(c.Request.Context(), level, "request completed", attrs...)
 	}
 }

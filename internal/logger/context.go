@@ -5,18 +5,16 @@ import (
 	"log/slog"
 )
 
-type ctxKey int
-
-const fieldsKey ctxKey = iota
+type fieldsKey struct{}
 
 func WithAttrs(ctx context.Context, attrs ...slog.Attr) context.Context {
-	old, _ := ctx.Value(fieldsKey).([]slog.Attr)
+	old, _ := ctx.Value(fieldsKey{}).([]slog.Attr)
 
 	next := make([]slog.Attr, 0, len(old)+len(attrs))
 	next = append(next, old...)
 	next = append(next, attrs...)
 
-	return context.WithValue(ctx, fieldsKey, next)
+	return context.WithValue(ctx, fieldsKey{}, next)
 }
 
 type contextHandler struct {
@@ -24,7 +22,7 @@ type contextHandler struct {
 }
 
 func (h contextHandler) Handle(ctx context.Context, r slog.Record) error {
-	if attrs, ok := ctx.Value(fieldsKey).([]slog.Attr); ok {
+	if attrs, ok := ctx.Value(fieldsKey{}).([]slog.Attr); ok {
 		r.AddAttrs(attrs...)
 	}
 	return h.Handler.Handle(ctx, r)

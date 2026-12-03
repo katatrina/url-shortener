@@ -16,9 +16,7 @@ func Recovery() gin.HandlerFunc {
 				return
 			}
 
-			ctx := c.Request.Context()
-
-			slog.ErrorContext(ctx, "panic recovered",
+			slog.ErrorContext(c.Request.Context(), "panic recovered",
 				slog.String("method", c.Request.Method),
 				slog.String("path", c.Request.URL.Path),
 				slog.Any("panic", r),
