@@ -20,6 +20,7 @@ import (
 	"github.com/katatrina/url-shortener/internal/link"
 	"github.com/katatrina/url-shortener/internal/logger"
 	"github.com/katatrina/url-shortener/internal/router"
+	"github.com/katatrina/url-shortener/internal/safebrowsing"
 	"github.com/katatrina/url-shortener/internal/session"
 	"github.com/katatrina/url-shortener/internal/user"
 )
@@ -94,7 +95,11 @@ func run() error {
 	userSvc := user.NewService(user.NewRepository(db))
 	authHandler := auth.NewHandler(auth.NewService(userSvc, sessionSvc))
 	userHandler := user.NewHandler(userSvc)
-	linkSvc := link.NewService(link.NewRepository(db), cfg.MaxLinksPerUser)
+	var urlChecker link.URLChecker
+	if cfg.SafeBrowsingAPIKey != "" {
+		urlChecker = safebrowsing.NewClient(cfg.SafeBrowsingAPIKey)
+	}
+	linkSvc := link.NewService(link.NewRepository(db), cfg.MaxLinksPerUser, urlChecker, []string{cfg.RedirectHost})
 	linkHandler := link.NewHandler(linkSvc, cfg.ShortURLBase, clickPipeline)
 
 	r := router.New(cfg, authHandler, userHandler, linkHandler, sessionSvc)

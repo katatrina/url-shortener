@@ -3,18 +3,19 @@ package apperror
 type ErrorCode string
 
 const (
-	CodeJSONFormatInvalid    ErrorCode = "INVALID_JSON_FORMAT"
-	CodeValidationFailed     ErrorCode = "VALIDATION_FAILED"
-	CodeEmailAlreadyExists   ErrorCode = "EMAIL_ALREADY_EXISTS"
-	CodeInternalServerError  ErrorCode = "INTERNAL_SERVER_ERROR"
-	CodeCredentialsIncorrect ErrorCode = "INCORRECT_CREDENTIALS"
-	CodeUnauthorized         ErrorCode = "UNAUTHORIZED"
-	CodeOriginForbidden      ErrorCode = "FORBIDDEN_ORIGIN"
-	CodePayloadTooLarge      ErrorCode = "PAYLOAD_TOO_LARGE"
-	CodeSlugAlreadyExists    ErrorCode = "SLUG_ALREADY_EXISTS"
-	CodeLinkQuotaExceeded    ErrorCode = "LINK_QUOTA_EXCEEDED"
-	CodeLinkNotFound         ErrorCode = "LINK_NOT_FOUND"
-	CodeUserNotFound         ErrorCode = "USER_NOT_FOUND"
+	CodeJSONFormatInvalid        ErrorCode = "INVALID_JSON_FORMAT"
+	CodeValidationFailed         ErrorCode = "VALIDATION_FAILED"
+	CodeEmailAlreadyExists       ErrorCode = "EMAIL_ALREADY_EXISTS"
+	CodeInternalServerError      ErrorCode = "INTERNAL_SERVER_ERROR"
+	CodeCredentialsIncorrect     ErrorCode = "INCORRECT_CREDENTIALS"
+	CodeUnauthorized             ErrorCode = "UNAUTHORIZED"
+	CodePayloadTooLarge          ErrorCode = "PAYLOAD_TOO_LARGE"
+	CodeSlugAlreadyExists        ErrorCode = "SLUG_ALREADY_EXISTS"
+	CodeLinkQuotaExceeded        ErrorCode = "LINK_QUOTA_EXCEEDED"
+	CodeLinkNotFound             ErrorCode = "LINK_NOT_FOUND"
+	CodeDestinationURLNotAllowed ErrorCode = "DESTINATION_URL_NOT_ALLOWED"
+	CodeDestinationURLUnsafe     ErrorCode = "DESTINATION_URL_UNSAFE"
+	CodeUserNotFound             ErrorCode = "USER_NOT_FOUND"
 )
 
 type FieldErrorCode string

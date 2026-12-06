@@ -42,6 +42,12 @@ func writeError(c *gin.Context, err error) {
 	case errors.Is(err, link.ErrLinkQuotaExceeded):
 		response.Fail(c, apperror.New(http.StatusForbidden,
 			apperror.CodeLinkQuotaExceeded, "You have reached your link limit"))
+	case errors.Is(err, link.ErrDestinationURLNotAllowed):
+		response.Fail(c, apperror.New(http.StatusUnprocessableEntity,
+			apperror.CodeDestinationURLNotAllowed, "Links to this domain are not allowed"))
+	case errors.Is(err, link.ErrDestinationURLUnsafe):
+		response.Fail(c, apperror.New(http.StatusUnprocessableEntity,
+			apperror.CodeDestinationURLUnsafe, "Destination is flagged as unsafe"))
 	case errors.Is(err, link.ErrLinkNotFound):
 		response.Fail(c, apperror.New(http.StatusNotFound,
 			apperror.CodeLinkNotFound, "Link not found"))
