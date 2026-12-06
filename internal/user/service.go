@@ -36,7 +36,7 @@ func (s *Service) CreateUser(ctx context.Context, arg CreateUserParams) (*User, 
 	return user, nil
 }
 
-func (s *Service) FindUserByEmail(ctx context.Context, email string) (*User, error) {
+func (s *Service) GetUserByEmail(ctx context.Context, email string) (*User, error) {
 	user, err := s.userRepo.FindByEmail(ctx, strings.ToLower(email))
 	if err != nil {
 		return nil, fmt.Errorf("find user by email: %w", err)
@@ -45,7 +45,7 @@ func (s *Service) FindUserByEmail(ctx context.Context, email string) (*User, err
 	return user, nil
 }
 
-func (s *Service) GetUser(ctx context.Context, id string) (*User, error) {
+func (s *Service) GetUserByID(ctx context.Context, id string) (*User, error) {
 	user, err := s.userRepo.FindByID(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("find user by id: %w", err)

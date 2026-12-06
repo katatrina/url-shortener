@@ -72,7 +72,7 @@ type LoginParams struct {
 }
 
 func (s *Service) Login(ctx context.Context, arg LoginParams) (*AuthResult, error) {
-	u, err := s.userSvc.FindUserByEmail(ctx, arg.Email)
+	u, err := s.userSvc.GetUserByEmail(ctx, arg.Email)
 	if err != nil {
 		if errors.Is(err, user.ErrUserNotFound) {
 			return nil, ErrCredentialsIncorrect

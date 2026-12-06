@@ -18,7 +18,7 @@ func NewHandler(svc *Service) *Handler {
 
 func (h *Handler) GetMe(c *gin.Context) error {
 	ctx := c.Request.Context()
-	user, err := h.userSvc.GetUser(ctx, session.UserID(ctx))
+	user, err := h.userSvc.GetUserByID(ctx, session.UserID(ctx))
 	if err != nil {
 		return err
 	}
