@@ -30,7 +30,7 @@ func (r *Repository) Insert(ctx context.Context, arg InsertLinkCommand) (*Link, 
 	query := `
 		INSERT INTO links (id, user_id, slug, destination_url, title, is_custom_slug)
 		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING id, user_id, slug, destination_url, title, is_custom_slug, created_at, updated_at,
+		RETURNING id, user_id, slug, destination_url, title, is_custom_slug, blocked_at, created_at, updated_at,
 		          0 AS clicks
 	`
 
@@ -53,7 +53,7 @@ func (r *Repository) Insert(ctx context.Context, arg InsertLinkCommand) (*Link, 
 
 func (r *Repository) FindByIDAndUserID(ctx context.Context, id, userID string) (*Link, error) {
 	query := `
-		SELECT l.id, l.user_id, l.slug, l.destination_url, l.title, l.is_custom_slug, l.created_at, l.updated_at,
+		SELECT l.id, l.user_id, l.slug, l.destination_url, l.title, l.is_custom_slug, l.blocked_at, l.created_at, l.updated_at,
 		       (SELECT count(*) FROM clicks WHERE clicks.link_id = l.id) AS clicks
 		FROM links l
 		WHERE l.id = $1 AND l.user_id = $2
@@ -73,7 +73,7 @@ func (r *Repository) FindByIDAndUserID(ctx context.Context, id, userID string) (
 
 func (r *Repository) FindRowByIDAndUserID(ctx context.Context, id, userID string) (*LinkRow, error) {
 	query := `
-		SELECT id, user_id, slug, destination_url, title, is_custom_slug, created_at, updated_at
+		SELECT id, user_id, slug, destination_url, title, is_custom_slug, blocked_at, created_at, updated_at
 		FROM links
 		WHERE id = $1 AND user_id = $2
 	`
@@ -92,7 +92,7 @@ func (r *Repository) FindRowByIDAndUserID(ctx context.Context, id, userID string
 
 func (r *Repository) FindRowBySlug(ctx context.Context, slug string) (*LinkRow, error) {
 	query := `
-		SELECT id, user_id, slug, destination_url, title, is_custom_slug, created_at, updated_at
+		SELECT id, user_id, slug, destination_url, title, is_custom_slug, blocked_at, created_at, updated_at
 		FROM links
 		WHERE lower(slug) = lower($1)
 	`
@@ -111,8 +111,12 @@ func (r *Repository) FindRowBySlug(ctx context.Context, slug string) (*LinkRow, 
 
 func (r *Repository) List(ctx context.Context, userID string) ([]Link, error) {
 	query := `
-		SELECT l.id, l.user_id, l.slug, l.destination_url, l.title, l.is_custom_slug, l.created_at, l.updated_at,
-		       (SELECT count(*) FROM clicks WHERE clicks.link_id = l.id) AS clicks
+		SELECT l.id, l.user_id, l.slug, l.destination_url, l.title, l.is_custom_slug, l.blocked_at, l.created_at, l.updated_at,
+		       -- A blocked link exposes no click data.
+		       CASE WHEN l.blocked_at IS NULL
+		            THEN (SELECT count(*) FROM clicks WHERE clicks.link_id = l.id)
+		            ELSE 0
+		       END AS clicks
 		FROM links l
 		WHERE l.user_id = $1
 		ORDER BY l.created_at DESC
@@ -146,8 +150,8 @@ func (r *Repository) Update(ctx context.Context, arg UpdateLinkCommand) (*Link, 
 		SET destination_url = COALESCE($3, destination_url),
 		    title           = COALESCE($4, title),
 		    updated_at      = now()
-		WHERE id = $1 AND user_id = $2
-		RETURNING id, user_id, slug, destination_url, title, is_custom_slug, created_at, updated_at,
+		WHERE id = $1 AND user_id = $2 AND blocked_at IS NULL
+		RETURNING id, user_id, slug, destination_url, title, is_custom_slug, blocked_at, created_at, updated_at,
 		          (SELECT count(*) FROM clicks WHERE clicks.link_id = links.id) AS clicks
 	`
 

@@ -20,16 +20,17 @@ func (r *CreateLinkRequest) Normalize() {
 }
 
 type LinkResponse struct {
-	ID             string    `json:"id"`
-	UserID         string    `json:"userId"`
-	Slug           string    `json:"slug"`
-	ShortURL       string    `json:"shortUrl"`
-	DestinationURL string    `json:"destinationUrl"`
-	Title          string    `json:"title"`
-	IsCustomSlug   bool      `json:"isCustomSlug"`
-	Clicks         int64     `json:"clicks"`
-	CreatedAt      time.Time `json:"createdAt"`
-	UpdatedAt      time.Time `json:"updatedAt"`
+	ID             string     `json:"id"`
+	UserID         string     `json:"userId"`
+	Slug           string     `json:"slug"`
+	ShortURL       string     `json:"shortUrl"`
+	DestinationURL string     `json:"destinationUrl"`
+	Title          string     `json:"title"`
+	IsCustomSlug   bool       `json:"isCustomSlug"`
+	BlockedAt      *time.Time `json:"blockedAt"`
+	Clicks         int64      `json:"clicks"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	UpdatedAt      time.Time  `json:"updatedAt"`
 }
 
 type ListLinksResponse struct {
@@ -98,10 +99,18 @@ func newLinkResponse(l *Link, shortURLBase string) LinkResponse {
 		DestinationURL: l.DestinationURL,
 		Title:          l.Title,
 		IsCustomSlug:   l.IsCustomSlug,
+		BlockedAt:      utcOrNil(l.BlockedAt),
 		Clicks:         l.Clicks,
 		CreatedAt:      l.CreatedAt.UTC(),
 		UpdatedAt:      l.UpdatedAt.UTC(),
 	}
+}
+
+func utcOrNil(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	return new(t.UTC())
 }
 
 func newListLinksResponse(links []Link, shortURLBase string) ListLinksResponse {

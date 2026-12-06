@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,15 +16,25 @@ const maxSlugRetries = 3
 
 const topDimensionLimit = 5
 
+// URLChecker looks up a destination in a threat list such as Google Safe Browsing.
+type URLChecker interface {
+	IsUnsafe(ctx context.Context, url string) (bool, error)
+}
+
 type Service struct {
 	linkRepo        *Repository
 	maxLinksPerUser int
+	urlChecker      URLChecker // nil: no threat lookup
+	blockedDomains  []string
 }
 
-func NewService(linkRepo *Repository, maxLinksPerUser int) *Service {
+// NewService builds the link service. ownDomains are the service's own domains, which links may not point to.
+func NewService(linkRepo *Repository, maxLinksPerUser int, urlChecker URLChecker, ownDomains []string) *Service {
 	return &Service{
 		linkRepo:        linkRepo,
 		maxLinksPerUser: maxLinksPerUser,
+		urlChecker:      urlChecker,
+		blockedDomains:  slices.Concat(ownDomains, shortenerDomains),
 	}
 }
 
@@ -44,10 +55,34 @@ func (s *Service) CreateLink(ctx context.Context, arg CreateLinkParams) (*Link, 
 		return nil, ErrLinkQuotaExceeded
 	}
 
+	if err := s.checkDestinationURL(ctx, arg.DestinationURL); err != nil {
+		return nil, err
+	}
+
 	if arg.Slug != nil {
 		return s.createWithCustomSlug(ctx, arg)
 	}
 	return s.createWithGeneratedSlug(ctx, arg)
+}
+
+func (s *Service) checkDestinationURL(ctx context.Context, destinationURL string) error {
+	if isBlockedDomain(destinationURL, s.blockedDomains) || isInternalHost(destinationURL) || hasUserinfo(destinationURL) {
+		return ErrDestinationURLNotAllowed
+	}
+	if s.urlChecker == nil {
+		return nil
+	}
+
+	unsafe, err := s.urlChecker.IsUnsafe(ctx, destinationURL)
+	if err != nil {
+		// Fail open: an outage of the lookup service shouldn't stop link creation.
+		slog.WarnContext(ctx, "destination check failed, allowing link", slog.Any("error", err))
+		return nil
+	}
+	if unsafe {
+		return ErrDestinationURLUnsafe
+	}
+	return nil
 }
 
 func (s *Service) createWithGeneratedSlug(ctx context.Context, arg CreateLinkParams) (*Link, error) {
@@ -124,6 +159,10 @@ func (s *Service) GetLink(ctx context.Context, id, userID string) (*Link, error)
 	if err != nil {
 		return nil, fmt.Errorf("find link: %w", err)
 	}
+	// A blocked link stays in the list so its owner can delete it, but has no detail or stats.
+	if link.BlockedAt != nil {
+		return nil, ErrLinkNotFound
+	}
 
 	return link, nil
 }
@@ -155,6 +194,9 @@ func (s *Service) GetLinkStats(ctx context.Context, arg GetLinkStatsParams) (*Li
 	row, err := s.linkRepo.FindRowByIDAndUserID(ctx, arg.LinkID, arg.UserID)
 	if err != nil {
 		return nil, fmt.Errorf("find link row: %w", err)
+	}
+	if row.BlockedAt != nil {
+		return nil, ErrLinkNotFound
 	}
 
 	window, ok := newStatsWindow(arg.Range, arg.Location)

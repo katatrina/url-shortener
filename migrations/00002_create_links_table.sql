@@ -6,6 +6,7 @@ CREATE TABLE links (
     destination_url text        NOT NULL,
     title           text        NOT NULL DEFAULT '',
     is_custom_slug  boolean     NOT NULL DEFAULT FALSE,
+    blocked_at      timestamptz,
     created_at      timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now()
 );

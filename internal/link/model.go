@@ -16,14 +16,15 @@ const (
 
 // LinkRow mirrors one row of the links table.
 type LinkRow struct {
-	ID             string    `db:"id"`
-	UserID         string    `db:"user_id"`
-	Slug           string    `db:"slug"`
-	DestinationURL string    `db:"destination_url"`
-	Title          string    `db:"title"`
-	IsCustomSlug   bool      `db:"is_custom_slug"`
-	CreatedAt      time.Time `db:"created_at"`
-	UpdatedAt      time.Time `db:"updated_at"`
+	ID             string     `db:"id"`
+	UserID         string     `db:"user_id"`
+	Slug           string     `db:"slug"`
+	DestinationURL string     `db:"destination_url"`
+	Title          string     `db:"title"`
+	IsCustomSlug   bool       `db:"is_custom_slug"`
+	BlockedAt      *time.Time `db:"blocked_at"` // set when the destination is found to be unsafe
+	CreatedAt      time.Time  `db:"created_at"`
+	UpdatedAt      time.Time  `db:"updated_at"`
 }
 
 // Link is a link with its all-time click count.

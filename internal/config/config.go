@@ -57,6 +57,9 @@ type Config struct {
 	// Defaulted (not required) because it's a policy knob with an obvious
 	// sane value — a missing value shouldn't stop the app from booting.
 	MaxLinksPerUser int `env:"MAX_LINKS_PER_USER" envDefault:"10"`
+
+	// SafeBrowsingAPIKey enables the Google Safe Browsing check on new links. Empty skips the check (local dev).
+	SafeBrowsingAPIKey string `env:"SAFE_BROWSING_API_KEY"`
 }
 
 func (c *Config) Validate() error {
@@ -110,5 +113,6 @@ func (c *Config) Log() {
 		slog.Any("ALLOWED_ORIGINS", c.AllowedOrigins),
 		slog.Duration("SESSION_TTL", c.SessionTTL),
 		slog.Int("MAX_LINKS_PER_USER", c.MaxLinksPerUser),
+		slog.Bool("SAFE_BROWSING_ENABLED", c.SafeBrowsingAPIKey != ""),
 	)
 }

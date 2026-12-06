@@ -30,11 +30,8 @@ func AccessLog() gin.HandlerFunc {
 		}
 
 		level := slog.LevelInfo
-		switch {
-		case status >= 500:
+		if status >= 500 {
 			level = slog.LevelError
-		case status >= 400:
-			level = slog.LevelWarn
 		}
 
 		slog.LogAttrs(c.Request.Context(), level, "request completed", attrs...)

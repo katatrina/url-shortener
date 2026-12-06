@@ -196,6 +196,10 @@ func (h *Handler) Redirect(c *gin.Context) {
 	}
 
 	c.Header("Cache-Control", "no-store")
+	if link.BlockedAt != nil {
+		c.Data(http.StatusForbidden, "text/html; charset=utf-8", blockedPage)
+		return
+	}
 	c.Redirect(http.StatusFound, link.DestinationURL)
 
 	e := click.NewEvent(link.ID, c.ClientIP(), c.Request.Referer(), c.Request.UserAgent())
