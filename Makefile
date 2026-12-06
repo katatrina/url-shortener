@@ -27,6 +27,9 @@ migrate-down-1:
 migrate-status:
 	goose -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)" status -v
 
+seed:
+	./scripts/seed.sh
+
 db2dbml:
 	db2dbml postgres "$(DATABASE_URL)" -o docs/schema.dbml
 
