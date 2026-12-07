@@ -12,13 +12,28 @@ var shortenerDomains = []string{
 	"rebrand.ly", "cutt.ly", "shorturl.at", "tiny.cc", "rb.gy", "t.ly", "s.id", "v.gd",
 }
 
-// isBlockedDomain reports whether rawURL's host is one of the domains, or a subdomain of one.
-func isBlockedDomain(rawURL string, domains []string) bool {
+// checkDestinationRules rejects rawURL if it can't be read, carries userinfo,
+// or points at a blocked domain or an internal host.
+func checkDestinationRules(rawURL string, blockedDomains []string) error {
 	u, err := url.Parse(rawURL)
 	if err != nil {
-		return false
+		return ErrDestinationURLNotAllowed
 	}
+	// "user@" or "user:pass@" before the host can disguise it ("https://google.com@evil.com").
+	if u.User != nil {
+		return ErrDestinationURLNotAllowed
+	}
+
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if matchesAnyDomain(host, blockedDomains) || isInternalHost(host) {
+		return ErrDestinationURLNotAllowed
+	}
+
+	return nil
+}
+
+// matchesAnyDomain reports whether host is one of the domains, or a subdomain of one.
+func matchesAnyDomain(host string, domains []string) bool {
 	for _, d := range domains {
 		if host == d || strings.HasSuffix(host, "."+d) {
 			return true
@@ -27,15 +42,10 @@ func isBlockedDomain(rawURL string, domains []string) bool {
 	return false
 }
 
-// isInternalHost reports whether rawURL points at localhost, a non-public IP (loopback, private, link-local, ...)
+// isInternalHost reports whether host is localhost, a non-public IP (loopback, private, link-local, ...)
 // or a local network name. Such links only reach the visitor's own machine or network, so they have no use on a
 // public service.
-func isInternalHost(rawURL string) bool {
-	u, err := url.Parse(rawURL)
-	if err != nil {
-		return false
-	}
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+func isInternalHost(host string) bool {
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
 		return true
 	}
@@ -51,13 +61,6 @@ func isInternalHost(rawURL string) bool {
 	// Browsers read hosts like "2130706433" or "0x7f.1" as IPv4 addresses. No real domain ends in a numeric label.
 	labels := strings.Split(host, ".")
 	return isNumericLabel(labels[len(labels)-1])
-}
-
-// hasUserinfo reports whether rawURL carries "user@" or "user:pass@" before the host.
-// Such URLs can disguise the real host ("https://google.com@evil.com").
-func hasUserinfo(rawURL string) bool {
-	u, err := url.Parse(rawURL)
-	return err == nil && u.User != nil
 }
 
 func isNumericLabel(label string) bool {
