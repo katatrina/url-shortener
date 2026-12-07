@@ -168,7 +168,8 @@ func (r *Repository) Update(ctx context.Context, arg UpdateLinkCommand) (*Link, 
 }
 
 func (r *Repository) Delete(ctx context.Context, id, userID string) error {
-	query := `DELETE FROM links WHERE id = $1 AND user_id = $2`
+	// A blocked link can't be deleted: it keeps its slug and click history until it's reviewed.
+	query := `DELETE FROM links WHERE id = $1 AND user_id = $2 AND blocked_at IS NULL`
 
 	tag, err := r.db.Exec(ctx, query, id, userID)
 	if err != nil {
