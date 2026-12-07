@@ -95,12 +95,12 @@ func run() error {
 	userSvc := user.NewService(user.NewRepository(db))
 	authHandler := auth.NewHandler(auth.NewService(userSvc, sessionSvc))
 	userHandler := user.NewHandler(userSvc)
-	var urlChecker link.URLChecker
+	var threatLookup link.ThreatLookup
 	if cfg.SafeBrowsingAPIKey != "" {
-		urlChecker = safebrowsing.NewClient(cfg.SafeBrowsingAPIKey)
+		threatLookup = safebrowsing.NewClient(cfg.SafeBrowsingAPIKey)
 	}
-	linkSvc := link.NewService(link.NewRepository(db), cfg.MaxLinksPerUser, urlChecker, []string{cfg.RedirectHost})
-	linkHandler := link.NewHandler(linkSvc, cfg.ShortURLBase, clickPipeline)
+	linkSvc := link.NewService(link.NewRepository(db), cfg.MaxLinksPerUser, threatLookup, []string{cfg.RedirectHost})
+	linkHandler := link.NewHandler(linkSvc, cfg.ShortURLBase, clickPipeline, cfg.AppURL)
 
 	r := router.New(cfg, authHandler, userHandler, linkHandler, sessionSvc)
 

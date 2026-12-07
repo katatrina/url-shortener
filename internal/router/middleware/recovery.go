@@ -5,10 +5,10 @@ import (
 	"runtime/debug"
 
 	"github.com/gin-gonic/gin"
-	"github.com/katatrina/url-shortener/internal/response"
 )
 
-func Recovery() gin.HandlerFunc {
+// Recovery logs a panic and lets onPanic write the response, since each engine answers in its own format.
+func Recovery(onPanic gin.HandlerFunc) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		defer func() {
 			r := recover()
@@ -23,7 +23,7 @@ func Recovery() gin.HandlerFunc {
 				slog.String("stack", string(debug.Stack())),
 			)
 
-			response.Internal(c)
+			onPanic(c)
 		}()
 
 		c.Next()

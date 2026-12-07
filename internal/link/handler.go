@@ -25,13 +25,17 @@ type Handler struct {
 	linkSvc       *Service
 	shortURLBase  string
 	clickRecorder ClickRecorder
+	appURL        string
+	pages         redirectPages
 }
 
-func NewHandler(svc *Service, shortURLBase string, clickRecorder ClickRecorder) *Handler {
+func NewHandler(svc *Service, shortURLBase string, clickRecorder ClickRecorder, appURL string) *Handler {
 	return &Handler{
 		linkSvc:       svc,
 		shortURLBase:  shortURLBase,
 		clickRecorder: clickRecorder,
+		appURL:        appURL,
+		pages:         newRedirectPages(appURL),
 	}
 }
 
@@ -176,14 +180,14 @@ func (h *Handler) Redirect(c *gin.Context) {
 
 	// Charset check only; length and reserved rules apply to creation, not lookup.
 	if !slug.IsValid(rawSlug) {
-		c.String(http.StatusNotFound, "Link not found")
+		h.NotFoundPage(c)
 		return
 	}
 
 	link, err := h.linkSvc.ResolveSlug(ctx, rawSlug)
 	if err != nil {
 		if errors.Is(err, ErrLinkNotFound) {
-			c.String(http.StatusNotFound, "Link not found")
+			h.NotFoundPage(c)
 			return
 		}
 
@@ -191,19 +195,39 @@ func (h *Handler) Redirect(c *gin.Context) {
 			slog.String("slug", rawSlug),
 			slog.Any("error", err),
 		)
-		c.String(http.StatusInternalServerError, "Something went wrong")
+		h.ServerErrorPage(c)
 		return
 	}
 
-	c.Header("Cache-Control", "no-store")
 	if link.BlockedAt != nil {
-		c.Data(http.StatusForbidden, "text/html; charset=utf-8", blockedPage)
+		servePage(c, http.StatusForbidden, h.pages.blocked)
 		return
 	}
+	c.Header("Cache-Control", "no-store")
 	c.Redirect(http.StatusFound, link.DestinationURL)
 
 	e := click.NewEvent(link.ID, c.ClientIP(), c.Request.Referer(), c.Request.UserAgent())
 	h.clickRecorder.Record(e)
+}
+
+// RedirectToApp sends visitors of the redirect host's root path to the frontend.
+func (h *Handler) RedirectToApp(c *gin.Context) {
+	c.Redirect(http.StatusFound, h.appURL)
+}
+
+func (h *Handler) NotFoundPage(c *gin.Context) {
+	servePage(c, http.StatusNotFound, h.pages.notFound)
+}
+
+func (h *Handler) ServerErrorPage(c *gin.Context) {
+	servePage(c, http.StatusInternalServerError, h.pages.serverError)
+}
+
+// servePage is not cached: a missing slug may be created later, and an error should clear on the next try.
+func servePage(c *gin.Context, status int, page []byte) {
+	c.Header("Cache-Control", "no-store")
+	c.Data(status, "text/html; charset=utf-8", page)
+	c.Abort()
 }
 
 func parseLinkID(val string) (string, error) {

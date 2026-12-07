@@ -46,6 +46,10 @@ type Config struct {
 	// sync (the host here must equal the host in SHORT_URL_BASE).
 	RedirectHost string `env:"REDIRECT_HOST,required"`
 
+	// AppURL is the frontend's origin, e.g. "https://app.example". The redirect host's
+	// pages link to it, and its root path redirects there.
+	AppURL string `env:"APP_URL,required"`
+
 	// TrustedPlatform names the header the hosting platform's edge proxy sets
 	// with the real client IP (e.g. "Fly-Client-IP" on Fly.io). When set, Gin
 	// reads ClientIP from it instead of the client-spoofable X-Forwarded-For
@@ -109,6 +113,7 @@ func (c *Config) Log() {
 		slog.String("LOG_LEVEL", c.LogLevel),
 		slog.String("SHORT_URL_BASE", c.ShortURLBase),
 		slog.String("REDIRECT_HOST", c.RedirectHost),
+		slog.String("APP_URL", c.AppURL),
 		slog.String("TRUSTED_PLATFORM", c.TrustedPlatform),
 		slog.Any("ALLOWED_ORIGINS", c.AllowedOrigins),
 		slog.Duration("SESSION_TTL", c.SessionTTL),

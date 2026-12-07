@@ -8,6 +8,7 @@ import (
 	"github.com/katatrina/url-shortener/internal/auth"
 	"github.com/katatrina/url-shortener/internal/config"
 	"github.com/katatrina/url-shortener/internal/link"
+	"github.com/katatrina/url-shortener/internal/response"
 	"github.com/katatrina/url-shortener/internal/router/middleware"
 	"github.com/katatrina/url-shortener/internal/session"
 	"github.com/katatrina/url-shortener/internal/user"
@@ -41,9 +42,11 @@ func newEngine(cfg *config.Config) *gin.Engine {
 
 func newRedirectEngine(cfg *config.Config, linkHandler *link.Handler) *gin.Engine {
 	r := newEngine(cfg)
-	r.Use(middleware.Recovery())
+	r.Use(middleware.Recovery(linkHandler.ServerErrorPage))
 
+	r.GET("/", linkHandler.RedirectToApp)
 	r.GET("/:slug", linkHandler.Redirect)
+	r.NoRoute(linkHandler.NotFoundPage)
 
 	return r
 }
@@ -61,7 +64,7 @@ func newAPIEngine(
 	r.Use(middleware.RequestID())
 	r.Use(middleware.AccessLog())
 	r.Use(middleware.CORS(cfg.AllowedOrigins...))
-	r.Use(middleware.Recovery())
+	r.Use(middleware.Recovery(response.Internal))
 
 	authGroup := r.Group("/auth")
 	{
