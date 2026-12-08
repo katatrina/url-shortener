@@ -4,6 +4,8 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+
+	"golang.org/x/net/idna"
 )
 
 // shortenerDomains are other URL shorteners. Chained short links hide the real destination from checks.
@@ -24,12 +26,34 @@ func checkDestinationRules(rawURL string, blockedDomains []string) error {
 		return ErrDestinationURLNotAllowed
 	}
 
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if matchesAnyDomain(host, blockedDomains) || isInternalHost(host) {
+	host, ok := normalizeHost(u.Hostname())
+	if !ok || matchesAnyDomain(host, blockedDomains) || isInternalHost(host) {
 		return ErrDestinationURLNotAllowed
 	}
 
 	return nil
+}
+
+// hostProfile maps a host the way browsers do before connecting: lowercase, full-width
+// characters and odd dots folded to ASCII, invisible characters dropped.
+var hostProfile = idna.New(
+	idna.MapForLookup(),
+	idna.BidiRule(),
+	idna.StrictDomainName(false), // browsers accept "_" in hosts
+	idna.CheckHyphens(false),
+)
+
+// normalizeHost returns the ASCII host a browser would connect to, so look-alike variants
+// (zero-width or full-width characters) can't slip past the checks. ok is false if host can't be mapped.
+func normalizeHost(host string) (string, bool) {
+	if _, err := netip.ParseAddr(host); err != nil {
+		ascii, err := hostProfile.ToASCII(host)
+		if err != nil {
+			return "", false
+		}
+		host = ascii
+	}
+	return strings.TrimSuffix(host, "."), true
 }
 
 // matchesAnyDomain reports whether host is one of the domains, or a subdomain of one.
