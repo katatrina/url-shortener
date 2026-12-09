@@ -19,6 +19,7 @@ import (
 	"github.com/katatrina/url-shortener/internal/config"
 	"github.com/katatrina/url-shortener/internal/link"
 	"github.com/katatrina/url-shortener/internal/logger"
+	"github.com/katatrina/url-shortener/internal/ratelimit"
 	"github.com/katatrina/url-shortener/internal/router"
 	"github.com/katatrina/url-shortener/internal/safebrowsing"
 	"github.com/katatrina/url-shortener/internal/session"
@@ -91,9 +92,14 @@ func run() error {
 		close(pipelineDone)
 	}()
 
+	limits := ratelimit.NewSet()
+	cleanupCtx, stopCleanup := context.WithCancel(context.Background())
+	defer stopCleanup()
+	go limits.RunCleanup(cleanupCtx, time.Minute)
+
 	sessionSvc := session.NewService(session.NewRepository(db), cfg.SessionTTL)
 	userSvc := user.NewService(user.NewRepository(db))
-	authHandler := auth.NewHandler(auth.NewService(userSvc, sessionSvc))
+	authHandler := auth.NewHandler(auth.NewService(userSvc, sessionSvc), limits.LoginEmail)
 	userHandler := user.NewHandler(userSvc)
 	var threatLookup link.ThreatLookup
 	if cfg.SafeBrowsingAPIKey != "" {
@@ -102,7 +108,7 @@ func run() error {
 	linkSvc := link.NewService(link.NewRepository(db), cfg.MaxLinksPerUser, threatLookup, []string{cfg.RedirectHost})
 	linkHandler := link.NewHandler(linkSvc, cfg.ShortURLBase, clickPipeline, cfg.AppURL)
 
-	r := router.New(cfg, authHandler, userHandler, linkHandler, sessionSvc)
+	r := router.New(cfg, authHandler, userHandler, linkHandler, sessionSvc, limits)
 
 	srv := &http.Server{
 		Addr:    ":8080",
@@ -138,6 +144,8 @@ func run() error {
 	} else {
 		slog.Info("server stopped")
 	}
+
+	stopCleanup()
 
 	slog.Info("draining click pipeline...")
 	stopPipeline()
