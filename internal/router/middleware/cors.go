@@ -42,6 +42,11 @@ func CORS(allowedOrigins ...string) gin.HandlerFunc {
 			return
 		}
 
+		// Lets the frontend read Retry-After on a 429.
+		if originAllowed {
+			c.Header("Access-Control-Expose-Headers", "Retry-After")
+		}
+
 		c.Next()
 	}
 }
