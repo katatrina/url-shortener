@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/katatrina/url-shortener/internal/apperror"
+	"github.com/katatrina/url-shortener/internal/ratelimit"
 	"github.com/katatrina/url-shortener/internal/request"
 	"github.com/katatrina/url-shortener/internal/response"
 	"github.com/katatrina/url-shortener/internal/session"
@@ -11,11 +13,12 @@ import (
 )
 
 type Handler struct {
-	authSvc *Service
+	authSvc    *Service
+	loginEmail ratelimit.Limiter
 }
 
-func NewHandler(svc *Service) *Handler {
-	return &Handler{authSvc: svc}
+func NewHandler(svc *Service, loginEmail ratelimit.Limiter) *Handler {
+	return &Handler{authSvc: svc, loginEmail: loginEmail}
 }
 
 func (h *Handler) Signup(c *gin.Context) error {
@@ -38,6 +41,11 @@ func (h *Handler) Login(c *gin.Context) error {
 	var req LoginRequest
 	if err := request.ShouldBindJSON(c, &req); err != nil {
 		return err
+	}
+
+	// Checked before the password check so a throttled email costs no bcrypt.
+	if ok, wait := h.loginEmail.Allow(req.Email); !ok {
+		return apperror.RateLimited(wait)
 	}
 
 	result, err := h.authSvc.Login(c.Request.Context(), LoginParams(req))

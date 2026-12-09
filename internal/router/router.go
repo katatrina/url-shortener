@@ -8,6 +8,7 @@ import (
 	"github.com/katatrina/url-shortener/internal/auth"
 	"github.com/katatrina/url-shortener/internal/config"
 	"github.com/katatrina/url-shortener/internal/link"
+	"github.com/katatrina/url-shortener/internal/ratelimit"
 	"github.com/katatrina/url-shortener/internal/response"
 	"github.com/katatrina/url-shortener/internal/router/middleware"
 	"github.com/katatrina/url-shortener/internal/session"
@@ -20,11 +21,12 @@ func New(
 	userHandler *user.Handler,
 	linkHandler *link.Handler,
 	sessionSvc *session.Service,
+	limits *ratelimit.Set,
 ) http.Handler {
 	gin.SetMode(gin.ReleaseMode)
 
 	redirect := newRedirectEngine(cfg, linkHandler)
-	api := newAPIEngine(cfg, authHandler, userHandler, linkHandler, sessionSvc)
+	api := newAPIEngine(cfg, authHandler, userHandler, linkHandler, sessionSvc, limits)
 
 	mux := http.NewServeMux()
 	mux.Handle(cfg.RedirectHost+"/", redirect)
@@ -57,6 +59,7 @@ func newAPIEngine(
 	userHandler *user.Handler,
 	linkHandler *link.Handler,
 	sessionSvc *session.Service,
+	limits *ratelimit.Set,
 ) *gin.Engine {
 	r := newEngine(cfg)
 	r.RedirectTrailingSlash = false
@@ -65,27 +68,31 @@ func newAPIEngine(
 	r.Use(middleware.AccessLog())
 	r.Use(middleware.CORS(cfg.AllowedOrigins...))
 	r.Use(middleware.Recovery(response.Internal))
+	// After CORS so a 429 still carries CORS headers.
+	r.Use(middleware.RateLimit(limits.IPFuse, middleware.ByIP))
 
 	authGroup := r.Group("/auth")
 	{
-		authGroup.POST("/signup", wrap(authHandler.Signup))
-		authGroup.POST("/login", wrap(authHandler.Login))
+		authGroup.POST("/signup", middleware.RateLimit(limits.SignupIP, middleware.ByIP), wrap(authHandler.Signup))
+		authGroup.POST("/login", middleware.RateLimit(limits.LoginIP, middleware.ByIP), wrap(authHandler.Login))
 		authGroup.POST("/logout", wrap(authHandler.Logout))
 	}
 
 	requireAuth := middleware.Auth(sessionSvc)
+	userLimit := middleware.RateLimit(limits.User, middleware.ByUser)
+	linkWrite := middleware.RateLimit(limits.LinkWrite, middleware.ByUser)
 
-	r.GET("/me", requireAuth, wrap(userHandler.GetMe))
+	r.GET("/me", requireAuth, userLimit, wrap(userHandler.GetMe))
 
 	links := r.Group("/links")
-	links.Use(requireAuth)
+	links.Use(requireAuth, userLimit)
 	{
-		links.POST("", wrap(linkHandler.CreateLink))
+		links.POST("", linkWrite, wrap(linkHandler.CreateLink))
 		links.GET("", wrap(linkHandler.ListLinks))
 		links.GET("/:id", wrap(linkHandler.GetLink))
 		links.GET("/:id/stats", wrap(linkHandler.GetLinkStats))
-		links.PATCH("/:id", wrap(linkHandler.UpdateLink))
-		links.DELETE("/:id", wrap(linkHandler.DeleteLink))
+		links.PATCH("/:id", linkWrite, wrap(linkHandler.UpdateLink))
+		links.DELETE("/:id", linkWrite, wrap(linkHandler.DeleteLink))
 	}
 
 	return r

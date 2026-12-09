@@ -1,5 +1,10 @@
 package apperror
 
+import (
+	"net/http"
+	"time"
+)
+
 type ErrorCode string
 
 const (
@@ -16,6 +21,7 @@ const (
 	CodeDestinationURLNotAllowed ErrorCode = "DESTINATION_URL_NOT_ALLOWED"
 	CodeDestinationURLUnsafe     ErrorCode = "DESTINATION_URL_UNSAFE"
 	CodeUserNotFound             ErrorCode = "USER_NOT_FOUND"
+	CodeRateLimited              ErrorCode = "RATE_LIMITED"
 )
 
 type FieldErrorCode string
@@ -40,6 +46,8 @@ type AppError struct {
 	Code       ErrorCode
 	Message    string
 	Fields     []FieldError
+	// RetryAfter sets the Retry-After header when non-zero.
+	RetryAfter time.Duration
 }
 
 func (e *AppError) Error() string {
@@ -53,4 +61,10 @@ func New(httpStatus int, code ErrorCode, message string, fields ...FieldError) *
 		Message:    message,
 		Fields:     fields,
 	}
+}
+
+func RateLimited(retryAfter time.Duration) *AppError {
+	e := New(http.StatusTooManyRequests, CodeRateLimited, "Too many requests. Please try again later.")
+	e.RetryAfter = retryAfter
+	return e
 }
