@@ -16,4 +16,8 @@ var (
 	PolicySignupIP   = Policy{Name: "signup-ip", Limit: 5, Window: time.Hour}
 	PolicyUser       = Policy{Name: "user", Limit: 120, Window: time.Minute}
 	PolicyLinkWrite  = Policy{Name: "link-write", Limit: 30, Window: time.Minute}
+
+	// Failed logins, counted to decide when login needs a captcha.
+	PolicyLoginFailureIP    = Policy{Name: "login-failure-ip", Limit: 3, Window: 15 * time.Minute}
+	PolicyLoginFailureEmail = Policy{Name: "login-failure-email", Limit: 3, Window: 15 * time.Minute}
 )
