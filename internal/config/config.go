@@ -64,6 +64,10 @@ type Config struct {
 
 	// SafeBrowsingAPIKey enables the Google Safe Browsing check on new links. Empty skips the check (local dev).
 	SafeBrowsingAPIKey string `env:"SAFE_BROWSING_API_KEY"`
+
+	// TurnstileSecretKey verifies captcha tokens on signup and suspicious logins.
+	// Local uses Cloudflare's always-pass test secret.
+	TurnstileSecretKey string `env:"TURNSTILE_SECRET_KEY,required"`
 }
 
 func (c *Config) Validate() error {
@@ -119,5 +123,6 @@ func (c *Config) Log() {
 		slog.Duration("SESSION_TTL", c.SessionTTL),
 		slog.Int("MAX_LINKS_PER_USER", c.MaxLinksPerUser),
 		slog.Bool("SAFE_BROWSING_ENABLED", c.SafeBrowsingAPIKey != ""),
+		slog.Bool("TURNSTILE_SECRET_SET", c.TurnstileSecretKey != ""),
 	)
 }

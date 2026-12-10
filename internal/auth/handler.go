@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -9,18 +10,23 @@ import (
 	"github.com/katatrina/url-shortener/internal/request"
 	"github.com/katatrina/url-shortener/internal/response"
 	"github.com/katatrina/url-shortener/internal/session"
+	"github.com/katatrina/url-shortener/internal/turnstile"
 	"github.com/katatrina/url-shortener/internal/user"
 )
 
 type Handler struct {
 	authSvc           *Service
 	loginEmailLimiter ratelimit.Limiter
+	loginGuard        *LoginGuard
+	captchaVerifier   turnstile.Verifier
 }
 
-func NewHandler(authSvc *Service, loginEmailLimiter ratelimit.Limiter) *Handler {
+func NewHandler(authSvc *Service, loginEmailLimiter ratelimit.Limiter, loginGuard *LoginGuard, captchaVerifier turnstile.Verifier) *Handler {
 	return &Handler{
 		authSvc,
 		loginEmailLimiter,
+		loginGuard,
+		captchaVerifier,
 	}
 }
 
@@ -30,7 +36,12 @@ func (h *Handler) Signup(c *gin.Context) error {
 		return err
 	}
 
-	result, err := h.authSvc.Signup(c.Request.Context(), SignupParams(req))
+	// Before the service so a bot without a token costs no bcrypt.
+	if appErr := turnstile.Check(c.Request.Context(), h.captchaVerifier, req.TurnstileToken, "signup", c.ClientIP()); appErr != nil {
+		return appErr
+	}
+
+	result, err := h.authSvc.Signup(c.Request.Context(), SignupParams{Email: req.Email, Password: req.Password})
 	if err != nil {
 		return err
 	}
@@ -51,10 +62,23 @@ func (h *Handler) Login(c *gin.Context) error {
 		return apperror.RateLimited(wait)
 	}
 
-	result, err := h.authSvc.Login(c.Request.Context(), LoginParams(req))
+	ip := c.ClientIP()
+	if appErr := h.loginGuard.Check(c.Request.Context(), ip, req.Email, req.TurnstileToken); appErr != nil {
+		return appErr
+	}
+
+	result, err := h.authSvc.Login(c.Request.Context(), LoginParams{Email: req.Email, Password: req.Password})
+	if errors.Is(err, ErrCredentialsIncorrect) {
+		// Unknown emails count the same, so the captcha reveals no accounts.
+		appErr := apperror.New(http.StatusUnauthorized, apperror.CodeCredentialsIncorrect, "Incorrect email or password")
+		appErr.CaptchaRequired = h.loginGuard.RecordFailure(ip, req.Email)
+		return appErr
+	}
 	if err != nil {
 		return err
 	}
+
+	h.loginGuard.RecordSuccess(req.Email)
 
 	session.SetCookie(c.Writer, result.SessionToken, result.SessionExpiresAt)
 

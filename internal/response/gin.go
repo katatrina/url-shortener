@@ -28,6 +28,8 @@ func Fail(c *gin.Context, e *apperror.AppError) {
 		Code:    e.Code,
 		Message: e.Message,
 		Fields:  e.Fields,
+
+		CaptchaRequired: e.CaptchaRequired,
 	}})
 }
 
