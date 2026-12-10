@@ -23,6 +23,8 @@ const (
 	CodeUserNotFound             ErrorCode = "USER_NOT_FOUND"
 	CodeRateLimited              ErrorCode = "RATE_LIMITED"
 	CodeRouteNotFound            ErrorCode = "ROUTE_NOT_FOUND"
+	CodeCaptchaRequired          ErrorCode = "CAPTCHA_REQUIRED"
+	CodeCaptchaInvalid           ErrorCode = "CAPTCHA_INVALID"
 )
 
 type FieldErrorCode string
@@ -49,6 +51,8 @@ type AppError struct {
 	Fields     []FieldError
 	// RetryAfter sets the Retry-After header when non-zero.
 	RetryAfter time.Duration
+	// CaptchaRequired tells the client the next attempt needs a captcha.
+	CaptchaRequired bool
 }
 
 func (e *AppError) Error() string {
