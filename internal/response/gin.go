@@ -33,7 +33,12 @@ func Fail(c *gin.Context, e *apperror.AppError) {
 
 func Internal(c *gin.Context) {
 	Fail(c, apperror.New(http.StatusInternalServerError, apperror.CodeInternalServerError,
-		"Something went wrong. Please try again later."))
+		"Something went wrong. Please try again later"))
+}
+
+func RouteNotFound(c *gin.Context) {
+	Fail(c, apperror.New(http.StatusNotFound, apperror.CodeRouteNotFound,
+		"No route for "+c.Request.Method+" "+c.Request.URL.Path))
 }
 
 // retryAfterSeconds rounds up so a client never retries too early, and never sends 0.
