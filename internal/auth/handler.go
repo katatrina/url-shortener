@@ -13,12 +13,15 @@ import (
 )
 
 type Handler struct {
-	authSvc    *Service
-	loginEmail ratelimit.Limiter
+	authSvc           *Service
+	loginEmailLimiter ratelimit.Limiter
 }
 
-func NewHandler(svc *Service, loginEmail ratelimit.Limiter) *Handler {
-	return &Handler{authSvc: svc, loginEmail: loginEmail}
+func NewHandler(authSvc *Service, loginEmailLimiter ratelimit.Limiter) *Handler {
+	return &Handler{
+		authSvc,
+		loginEmailLimiter,
+	}
 }
 
 func (h *Handler) Signup(c *gin.Context) error {
@@ -44,7 +47,7 @@ func (h *Handler) Login(c *gin.Context) error {
 	}
 
 	// Checked before the password check so a throttled email costs no bcrypt.
-	if ok, wait := h.loginEmail.Allow(req.Email); !ok {
+	if ok, wait := h.loginEmailLimiter.Allow(req.Email); !ok {
 		return apperror.RateLimited(wait)
 	}
 

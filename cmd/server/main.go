@@ -145,8 +145,6 @@ func run() error {
 		slog.Info("server stopped")
 	}
 
-	stopCleanup()
-
 	slog.Info("draining click pipeline...")
 	stopPipeline()
 	<-pipelineDone
