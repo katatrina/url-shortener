@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
@@ -23,6 +24,7 @@ import (
 	"github.com/katatrina/url-shortener/internal/router"
 	"github.com/katatrina/url-shortener/internal/safebrowsing"
 	"github.com/katatrina/url-shortener/internal/session"
+	"github.com/katatrina/url-shortener/internal/turnstile"
 	"github.com/katatrina/url-shortener/internal/user"
 )
 
@@ -99,7 +101,18 @@ func run() error {
 
 	sessionSvc := session.NewService(session.NewRepository(db), cfg.SessionTTL)
 	userSvc := user.NewService(user.NewRepository(db))
-	authHandler := auth.NewHandler(auth.NewService(userSvc, sessionSvc), limits.LoginEmail)
+	// Hostname is only checked in prod; Cloudflare's test keys report a placeholder host.
+	var captchaHost string
+	if cfg.Env.IsProd() {
+		appURL, err := url.Parse(cfg.AppURL)
+		if err != nil {
+			return fmt.Errorf("parse APP_URL: %w", err)
+		}
+		captchaHost = appURL.Hostname()
+	}
+	captchaVerifier := turnstile.NewClient(cfg.TurnstileSecretKey, captchaHost)
+	loginGuard := auth.NewLoginGuard(limits.LoginFailIP, limits.LoginFailEmail, captchaVerifier)
+	authHandler := auth.NewHandler(auth.NewService(userSvc, sessionSvc), limits.LoginEmail, loginGuard, captchaVerifier)
 	userHandler := user.NewHandler(userSvc)
 	var threatLookup link.ThreatLookup
 	if cfg.SafeBrowsingAPIKey != "" {
@@ -144,8 +157,6 @@ func run() error {
 	} else {
 		slog.Info("server stopped")
 	}
-
-	stopCleanup()
 
 	slog.Info("draining click pipeline...")
 	stopPipeline()

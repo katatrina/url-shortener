@@ -80,20 +80,23 @@ func newAPIEngine(
 
 	requireAuth := middleware.Auth(sessionSvc)
 	userLimit := middleware.RateLimit(limits.User, middleware.ByUser)
-	linkWrite := middleware.RateLimit(limits.LinkWrite, middleware.ByUser)
+	linkWriteLimit := middleware.RateLimit(limits.LinkWrite, middleware.ByUser)
 
 	r.GET("/me", requireAuth, userLimit, wrap(userHandler.GetMe))
 
 	links := r.Group("/links")
 	links.Use(requireAuth, userLimit)
 	{
-		links.POST("", linkWrite, wrap(linkHandler.CreateLink))
+		links.POST("", linkWriteLimit, wrap(linkHandler.CreateLink))
 		links.GET("", wrap(linkHandler.ListLinks))
 		links.GET("/:id", wrap(linkHandler.GetLink))
 		links.GET("/:id/stats", wrap(linkHandler.GetLinkStats))
-		links.PATCH("/:id", linkWrite, wrap(linkHandler.UpdateLink))
-		links.DELETE("/:id", linkWrite, wrap(linkHandler.DeleteLink))
+		links.PATCH("/:id", linkWriteLimit, wrap(linkHandler.UpdateLink))
+		links.DELETE("/:id", linkWriteLimit, wrap(linkHandler.DeleteLink))
 	}
+
+	// A wrong method on a known path also lands here (no 405).
+	r.NoRoute(response.RouteNotFound)
 
 	return r
 }

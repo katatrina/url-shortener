@@ -31,7 +31,7 @@ func CORS(allowedOrigins ...string) gin.HandlerFunc {
 		if isPreflight {
 			// Preflight-only response headers; pointless on actual responses.
 			if originAllowed {
-				c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+				c.Header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE")
 				c.Header("Access-Control-Allow-Headers", "Content-Type")
 				c.Header("Access-Control-Max-Age", "86400")
 			}

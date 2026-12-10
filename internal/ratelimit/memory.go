@@ -13,6 +13,13 @@ type Limiter interface {
 	Allow(key string) (ok bool, retryAfter time.Duration)
 }
 
+// Counter counts events per key and tells when a key has used up its allowance.
+type Counter interface {
+	Allow(key string) (ok bool, retryAfter time.Duration)
+	Exhausted(key string) bool
+	Reset(key string)
+}
+
 // MemoryStore keeps one token bucket per key in process memory.
 // Each machine counts on its own, and counts reset on restart.
 type MemoryStore struct {
@@ -53,6 +60,26 @@ func (s *MemoryStore) Allow(key string) (bool, time.Duration) {
 	return true, 0
 }
 
+// Exhausted reports whether key has no token left, without taking one.
+func (s *MemoryStore) Exhausted(key string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	l, ok := s.limiters[key]
+	if !ok {
+		return false
+	}
+	return l.TokensAt(s.now()) < 1
+}
+
+// Reset forgets key, so it starts again with a full bucket.
+func (s *MemoryStore) Reset(key string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	delete(s.limiters, key)
+}
+
 // Cleanup drops keys whose bucket has refilled; they behave like new keys.
 func (s *MemoryStore) Cleanup() {
 	s.mu.Lock()
@@ -74,6 +101,9 @@ type Set struct {
 	SignupIP   *MemoryStore
 	User       *MemoryStore
 	LinkWrite  *MemoryStore
+
+	LoginFailIP    *MemoryStore
+	LoginFailEmail *MemoryStore
 }
 
 func NewSet() *Set {
@@ -84,6 +114,9 @@ func NewSet() *Set {
 		SignupIP:   NewMemoryStore(PolicySignupIP),
 		User:       NewMemoryStore(PolicyUser),
 		LinkWrite:  NewMemoryStore(PolicyLinkWrite),
+
+		LoginFailIP:    NewMemoryStore(PolicyLoginFailureIP),
+		LoginFailEmail: NewMemoryStore(PolicyLoginFailureEmail),
 	}
 }
 
@@ -92,7 +125,7 @@ func (s *Set) RunCleanup(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
-	stores := []*MemoryStore{s.IPFuse, s.LoginIP, s.LoginEmail, s.SignupIP, s.User, s.LinkWrite}
+	stores := []*MemoryStore{s.IPFuse, s.LoginIP, s.LoginEmail, s.SignupIP, s.User, s.LinkWrite, s.LoginFailIP, s.LoginFailEmail}
 	for {
 		select {
 		case <-ctx.Done():
