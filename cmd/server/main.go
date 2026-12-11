@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
@@ -33,7 +32,7 @@ const (
 	clickBatchSize     = 100
 	clickFlushInterval = 5 * time.Second
 
-	geoipDBPath = "geoip/dbip-country-lite.mmdb"
+	countryDBPath = "geoip/dbip-country-lite.mmdb"
 )
 
 func main() {
@@ -68,60 +67,55 @@ func run() error {
 	slog.Info("connected to db")
 
 	countryResolver := click.CountryResolver(click.NoopResolver{})
-	if geo, err := click.NewMMDBResolver(geoipDBPath); err != nil {
-		slog.Warn("geoip disabled: cannot open database",
-			slog.String("path", geoipDBPath),
+	if mmdbResolver, err := click.NewMMDBResolver(countryDBPath); err != nil {
+		slog.Warn("country resolver disabled: cannot open database",
+			slog.String("path", countryDBPath),
 			slog.Any("error", err),
 		)
 	} else {
-		countryResolver = geo
+		countryResolver = mmdbResolver
 		defer func() {
-			if err := geo.Close(); err != nil {
-				slog.Warn("closing geoip database failed", slog.Any("error", err))
+			if err := mmdbResolver.Close(); err != nil {
+				slog.Warn("closing country database failed", slog.Any("error", err))
 			}
 		}()
-		slog.Info("geoip enabled", slog.String("path", geoipDBPath))
+		slog.Info("country resolver enabled", slog.String("path", countryDBPath))
 	}
 
 	clickPipeline := click.NewPipeline(click.NewWriter(db), countryResolver,
 		clickBufferSize, clickBatchSize, clickFlushInterval)
 
-	pipelineCtx, stopPipeline := context.WithCancel(context.Background())
-	defer stopPipeline()
-	pipelineDone := make(chan struct{})
+	clickPipelineCtx, stopClickPipeline := context.WithCancel(context.Background())
+	defer stopClickPipeline()
+	clickPipelineDone := make(chan struct{})
 	go func() {
-		clickPipeline.Run(pipelineCtx)
-		close(pipelineDone)
+		clickPipeline.Run(clickPipelineCtx)
+		close(clickPipelineDone)
 	}()
 
-	limits := ratelimit.NewSet()
+	rateLimits := ratelimit.NewSet()
 	cleanupCtx, stopCleanup := context.WithCancel(context.Background())
 	defer stopCleanup()
-	go limits.RunCleanup(cleanupCtx, time.Minute)
+	go rateLimits.RunCleanup(cleanupCtx, time.Minute)
 
 	sessionSvc := session.NewService(session.NewRepository(db), cfg.SessionTTL)
 	userSvc := user.NewService(user.NewRepository(db))
-	// Hostname is only checked in prod; Cloudflare's test keys report a placeholder host.
-	var captchaHost string
+	var turnstileExpectedHostname string
 	if cfg.Env.IsProd() {
-		appURL, err := url.Parse(cfg.AppURL)
-		if err != nil {
-			return fmt.Errorf("parse APP_URL: %w", err)
-		}
-		captchaHost = appURL.Hostname()
+		turnstileExpectedHostname = cfg.FrontendHostname()
 	}
-	captchaVerifier := turnstile.NewClient(cfg.TurnstileSecretKey, captchaHost)
-	loginGuard := auth.NewLoginGuard(limits.LoginFailIP, limits.LoginFailEmail, captchaVerifier)
-	authHandler := auth.NewHandler(auth.NewService(userSvc, sessionSvc), limits.LoginEmail, loginGuard, captchaVerifier)
+	turnstileClient := turnstile.NewClient(cfg.TurnstileSecretKey, turnstileExpectedHostname)
+	loginGuard := auth.NewLoginGuard(rateLimits.LoginFailIP, rateLimits.LoginFailEmail, turnstileClient)
+	authHandler := auth.NewHandler(auth.NewService(userSvc, sessionSvc), rateLimits.LoginEmail, loginGuard, turnstileClient)
 	userHandler := user.NewHandler(userSvc)
-	var threatLookup link.ThreatLookup
+	var linkThreatLookup link.ThreatLookup
 	if cfg.SafeBrowsingAPIKey != "" {
-		threatLookup = safebrowsing.NewClient(cfg.SafeBrowsingAPIKey)
+		linkThreatLookup = safebrowsing.NewClient(cfg.SafeBrowsingAPIKey)
 	}
-	linkSvc := link.NewService(link.NewRepository(db), cfg.MaxLinksPerUser, threatLookup, []string{cfg.RedirectHost})
-	linkHandler := link.NewHandler(linkSvc, cfg.ShortURLBase, clickPipeline, cfg.AppURL)
+	linkSvc := link.NewService(link.NewRepository(db), cfg.MaxLinksPerUser, linkThreatLookup, []string{cfg.RedirectHost})
+	linkHandler := link.NewHandler(linkSvc, cfg.ShortURLBase, clickPipeline, cfg.FrontendURL)
 
-	r := router.New(cfg, authHandler, userHandler, linkHandler, sessionSvc, limits)
+	r := router.New(cfg, authHandler, userHandler, linkHandler, sessionSvc, rateLimits)
 
 	srv := &http.Server{
 		Addr:    ":8080",
@@ -138,19 +132,19 @@ func run() error {
 		}
 	}()
 
-	notifyCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
+	signalCtx, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stopSignals()
 
 	select {
 	case err := <-serverErr:
 		return fmt.Errorf("start server: %w", err)
-	case <-notifyCtx.Done():
-		stop()
+	case <-signalCtx.Done():
+		stopSignals()
 		slog.Info("shutting down server gracefully...")
 	}
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelShutdown()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Warn("graceful shutdown failed", slog.Any("error", err))
@@ -159,8 +153,8 @@ func run() error {
 	}
 
 	slog.Info("draining click pipeline...")
-	stopPipeline()
-	<-pipelineDone
+	stopClickPipeline()
+	<-clickPipelineDone
 	slog.Info("click pipeline drained")
 
 	return nil

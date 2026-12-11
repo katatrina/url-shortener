@@ -21,15 +21,15 @@ type redirectPages struct {
 	serverError []byte
 }
 
-// newRedirectPages renders every page once, since their content only depends on appURL.
-func newRedirectPages(appURL string) redirectPages {
+// newRedirectPages renders every page once, since their content only depends on frontendURL.
+func newRedirectPages(frontendURL string) redirectPages {
 	render := func(title, message string) []byte {
 		var buf bytes.Buffer
 		err := pageTemplate.Execute(&buf, map[string]string{
-			"Brand":   brandName,
-			"AppURL":  appURL,
-			"Title":   title,
-			"Message": message,
+			"Brand":       brandName,
+			"FrontendURL": frontendURL,
+			"Title":       title,
+			"Message":     message,
 		})
 		if err != nil {
 			panic("render redirect page: " + err.Error())

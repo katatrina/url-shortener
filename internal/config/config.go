@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"time"
 
@@ -46,9 +47,9 @@ type Config struct {
 	// sync (the host here must equal the host in SHORT_URL_BASE).
 	RedirectHost string `env:"REDIRECT_HOST,required"`
 
-	// AppURL is the frontend's origin, e.g. "https://app.example". The redirect host's
-	// pages link to it, and its root path redirects there.
-	AppURL string `env:"APP_URL,required"`
+	// FrontendURL is the frontend's origin, e.g. "https://app.example". The redirect host's
+	// pages link to it, its root path redirects there, and captcha tokens must come from its host.
+	FrontendURL string `env:"FRONTEND_URL,required"`
 
 	// TrustedPlatform names the header the hosting platform's edge proxy sets
 	// with the real client IP (e.g. "Fly-Client-IP" on Fly.io). When set, Gin
@@ -89,7 +90,19 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("MAX_LINKS_PER_USER must be >= 1, got %d", c.MaxLinksPerUser)
 	}
 
+	// url.Parse accepts "app.example" with an empty host, so check the parts.
+	frontendURL, err := url.Parse(c.FrontendURL)
+	if err != nil || (frontendURL.Scheme != "http" && frontendURL.Scheme != "https") || frontendURL.Host == "" {
+		return fmt.Errorf("invalid FRONTEND_URL %q (must be an http(s) origin)", c.FrontendURL)
+	}
+
 	return nil
+}
+
+// FrontendHostname returns the host of FrontendURL, without the port.
+func (c *Config) FrontendHostname() string {
+	frontendURL, _ := url.Parse(c.FrontendURL) // checked in Validate
+	return frontendURL.Hostname()
 }
 
 func Load() (*Config, error) {
@@ -117,7 +130,7 @@ func (c *Config) Log() {
 		slog.String("LOG_LEVEL", c.LogLevel),
 		slog.String("SHORT_URL_BASE", c.ShortURLBase),
 		slog.String("REDIRECT_HOST", c.RedirectHost),
-		slog.String("APP_URL", c.AppURL),
+		slog.String("FRONTEND_URL", c.FrontendURL),
 		slog.String("TRUSTED_PLATFORM", c.TrustedPlatform),
 		slog.Any("ALLOWED_ORIGINS", c.AllowedOrigins),
 		slog.Duration("SESSION_TTL", c.SessionTTL),
