@@ -30,7 +30,12 @@ type Event struct {
 	CountryCode  string
 }
 
-func NewEvent(linkID, ip, referrer, userAgent string) Event {
+func NewEvent(
+	linkID string,
+	ip string,
+	referrer string,
+	userAgent string,
+) Event {
 	id, _ := uuid.NewV7()
 	addr, _ := netip.ParseAddr(ip)
 	addr = addr.Unmap()
@@ -45,17 +50,13 @@ func NewEvent(linkID, ip, referrer, userAgent string) Event {
 	}
 }
 
-type BatchWriter interface {
-	WriteBatch(ctx context.Context, events []Event) error
-}
-
 type CountryResolver interface {
 	CountryCode(ip netip.Addr) string
 }
 
 type Pipeline struct {
 	events      chan Event
-	writer      BatchWriter
+	writer      *Writer
 	resolver    CountryResolver
 	batchSize   int
 	interval    time.Duration
@@ -63,7 +64,13 @@ type Pipeline struct {
 	writeFailed atomic.Uint64
 }
 
-func NewPipeline(w BatchWriter, r CountryResolver, bufferSize, batchSize int, interval time.Duration) *Pipeline {
+func NewPipeline(
+	w *Writer,
+	r CountryResolver,
+	bufferSize int,
+	batchSize int,
+	interval time.Duration,
+) *Pipeline {
 	return &Pipeline{
 		events:    make(chan Event, bufferSize),
 		writer:    w,

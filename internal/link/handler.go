@@ -17,25 +17,26 @@ import (
 	"github.com/katatrina/url-shortener/internal/slug"
 )
 
-type ClickRecorder interface {
-	Record(e click.Event)
-}
-
 type Handler struct {
 	linkSvc       *Service
 	shortURLBase  string
-	clickRecorder ClickRecorder
-	appURL        string
+	clickRecorder *click.Pipeline
+	frontendURL   string
 	pages         redirectPages
 }
 
-func NewHandler(svc *Service, shortURLBase string, clickRecorder ClickRecorder, appURL string) *Handler {
+func NewHandler(
+	linkSvc *Service,
+	shortURLBase string,
+	clickPipeline *click.Pipeline,
+	frontendURL string,
+) *Handler {
 	return &Handler{
-		linkSvc:       svc,
+		linkSvc:       linkSvc,
 		shortURLBase:  shortURLBase,
-		clickRecorder: clickRecorder,
-		appURL:        appURL,
-		pages:         newRedirectPages(appURL),
+		clickRecorder: clickPipeline,
+		frontendURL:   frontendURL,
+		pages:         newRedirectPages(frontendURL),
 	}
 }
 
@@ -210,9 +211,9 @@ func (h *Handler) Redirect(c *gin.Context) {
 	h.clickRecorder.Record(e)
 }
 
-// RedirectToApp sends visitors of the redirect host's root path to the frontend.
-func (h *Handler) RedirectToApp(c *gin.Context) {
-	c.Redirect(http.StatusFound, h.appURL)
+// RedirectToFrontend sends visitors of the redirect host's root path to the frontend.
+func (h *Handler) RedirectToFrontend(c *gin.Context) {
+	c.Redirect(http.StatusFound, h.frontendURL)
 }
 
 func (h *Handler) NotFoundPage(c *gin.Context) {
