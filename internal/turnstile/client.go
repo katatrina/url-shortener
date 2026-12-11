@@ -4,8 +4,8 @@ package turnstile
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -13,17 +13,6 @@ import (
 )
 
 const defaultEndpoint = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
-
-var (
-	// ErrInvalid means Cloudflare answered and the token is not good for this request.
-	ErrInvalid = errors.New("turnstile: token invalid")
-	// ErrUnavailable means Cloudflare could not be reached or gave no usable answer.
-	ErrUnavailable = errors.New("turnstile: verification unavailable")
-)
-
-type Verifier interface {
-	Verify(ctx context.Context, token, action, remoteIP string) error
-}
 
 type Client struct {
 	secretKey        string
@@ -52,7 +41,9 @@ type siteverifyResponse struct {
 	} `json:"metadata"`
 }
 
-func (c *Client) Verify(ctx context.Context, token, action, remoteIP string) error {
+// Verify reports whether the token is good for this action. An error just means
+// Cloudflare could not be reached or gave no usable answer.
+func (c *Client) Verify(ctx context.Context, token, action, remoteIP string) (bool, error) {
 	form := url.Values{
 		"secret":   {c.secretKey},
 		"response": {token},
@@ -61,34 +52,37 @@ func (c *Client) Verify(ctx context.Context, token, action, remoteIP string) err
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrUnavailable, err)
+		return false, fmt.Errorf("turnstile: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	res, err := c.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrUnavailable, err)
+		return false, fmt.Errorf("turnstile: %w", err)
 	}
 	defer func() { _ = res.Body.Close() }()
 
-	if res.StatusCode >= http.StatusInternalServerError {
-		return fmt.Errorf("%w: status %d", ErrUnavailable, res.StatusCode)
+	if res.StatusCode >= 500 {
+		return false, fmt.Errorf("turnstile: unexpected status %d", res.StatusCode)
 	}
 
 	var verifyResp siteverifyResponse
 	if err := json.NewDecoder(res.Body).Decode(&verifyResp); err != nil {
-		return fmt.Errorf("%w: decode response: %v", ErrUnavailable, err)
+		return false, fmt.Errorf("turnstile: decode response: %w", err)
 	}
 
+	var reason string
 	switch {
 	case !verifyResp.Success:
-		return fmt.Errorf("%w: %s", ErrInvalid, strings.Join(verifyResp.ErrorCodes, ","))
-	// Test keys answer with no action; they pass every token anyway.
-	case verifyResp.Action != action && !verifyResp.Metadata.ResultWithTestingKey:
-		return fmt.Errorf("%w: action %q, want %q", ErrInvalid, verifyResp.Action, action)
+		reason = "error codes " + strings.Join(verifyResp.ErrorCodes, ",")
+	case verifyResp.Action != action && !verifyResp.Metadata.ResultWithTestingKey: // Test keys answer with no action; they pass every token anyway.
+		reason = fmt.Sprintf("action %q, want %q", verifyResp.Action, action)
 	case c.expectedHostname != "" && verifyResp.Hostname != c.expectedHostname:
-		return fmt.Errorf("%w: hostname %q, want %q", ErrInvalid, verifyResp.Hostname, c.expectedHostname)
+		reason = fmt.Sprintf("hostname %q, want %q", verifyResp.Hostname, c.expectedHostname)
+	default:
+		return true, nil
 	}
 
-	return nil
+	slog.DebugContext(ctx, "turnstile token rejected", slog.String("reason", reason))
+	return false, nil
 }

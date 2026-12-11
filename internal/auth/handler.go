@@ -10,7 +10,6 @@ import (
 	"github.com/katatrina/url-shortener/internal/request"
 	"github.com/katatrina/url-shortener/internal/response"
 	"github.com/katatrina/url-shortener/internal/session"
-	"github.com/katatrina/url-shortener/internal/turnstile"
 	"github.com/katatrina/url-shortener/internal/user"
 )
 
@@ -18,10 +17,15 @@ type Handler struct {
 	authSvc           *Service
 	loginEmailLimiter ratelimit.Limiter
 	loginGuard        *LoginGuard
-	captchaVerifier   turnstile.Verifier
+	captchaVerifier   CaptchaVerifier
 }
 
-func NewHandler(authSvc *Service, loginEmailLimiter ratelimit.Limiter, loginGuard *LoginGuard, captchaVerifier turnstile.Verifier) *Handler {
+func NewHandler(
+	authSvc *Service,
+	loginEmailLimiter ratelimit.Limiter,
+	loginGuard *LoginGuard,
+	captchaVerifier CaptchaVerifier,
+) *Handler {
 	return &Handler{
 		authSvc,
 		loginEmailLimiter,
@@ -37,7 +41,7 @@ func (h *Handler) Signup(c *gin.Context) error {
 	}
 
 	// Before the service so a bot without a token costs no bcrypt.
-	if appErr := turnstile.Check(c.Request.Context(), h.captchaVerifier, req.TurnstileToken, "signup", c.ClientIP()); appErr != nil {
+	if appErr := requireCaptcha(c.Request.Context(), h.captchaVerifier, req.CaptchaToken, signupCaptchaAction, c.ClientIP()); appErr != nil {
 		return appErr
 	}
 
@@ -63,7 +67,7 @@ func (h *Handler) Login(c *gin.Context) error {
 	}
 
 	ip := c.ClientIP()
-	if appErr := h.loginGuard.Check(c.Request.Context(), ip, req.Email, req.TurnstileToken); appErr != nil {
+	if appErr := h.loginGuard.CheckCaptcha(c.Request.Context(), ip, req.Email, req.CaptchaToken); appErr != nil {
 		return appErr
 	}
 
