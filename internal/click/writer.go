@@ -22,7 +22,7 @@ type Writer struct {
 }
 
 func NewWriter(db *pgxpool.Pool) *Writer {
-	return &Writer{db: db}
+	return &Writer{db}
 }
 
 func (w *Writer) WriteBatch(ctx context.Context, events []Event) error {

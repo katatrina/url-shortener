@@ -13,16 +13,16 @@ import (
 const defaultEndpoint = "https://safebrowsing.googleapis.com/v4/threatMatches:find"
 
 type Client struct {
-	apiKey   string
-	endpoint string
-	http     *http.Client
+	apiKey     string
+	endpoint   string
+	httpClient *http.Client
 }
 
 func NewClient(apiKey string) *Client {
 	return &Client{
-		apiKey:   apiKey,
-		endpoint: defaultEndpoint,
-		http:     &http.Client{Timeout: 3 * time.Second},
+		apiKey:     apiKey,
+		endpoint:   defaultEndpoint,
+		httpClient: &http.Client{Timeout: 3 * time.Second},
 	}
 }
 
@@ -70,7 +70,7 @@ func (c *Client) IsUnsafe(ctx context.Context, url string) (bool, error) {
 	// In a header rather than the query string, so the key never ends up in logged URLs.
 	req.Header.Set("X-Goog-Api-Key", c.apiKey)
 
-	res, err := c.http.Do(req)
+	res, err := c.httpClient.Do(req)
 	if err != nil {
 		return false, err
 	}
@@ -80,10 +80,10 @@ func (c *Client) IsUnsafe(ctx context.Context, url string) (bool, error) {
 		return false, fmt.Errorf("safe browsing: unexpected status %d", res.StatusCode)
 	}
 
-	var out findResponse
-	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+	var findResp findResponse
+	if err := json.NewDecoder(res.Body).Decode(&findResp); err != nil {
 		return false, fmt.Errorf("safe browsing: decode response: %w", err)
 	}
 
-	return len(out.Matches) > 0, nil
+	return len(findResp.Matches) > 0, nil
 }

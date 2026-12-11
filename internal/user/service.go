@@ -13,7 +13,7 @@ type Service struct {
 }
 
 func NewService(userRepo *Repository) *Service {
-	return &Service{userRepo: userRepo}
+	return &Service{userRepo}
 }
 
 type CreateUserParams struct {

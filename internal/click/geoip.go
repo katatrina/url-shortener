@@ -21,7 +21,7 @@ func NewMMDBResolver(path string) (*MMDBResolver, error) {
 		return nil, err
 	}
 
-	return &MMDBResolver{reader: reader}, nil
+	return &MMDBResolver{reader}, nil
 }
 
 func (r *MMDBResolver) CountryCode(addr netip.Addr) string {

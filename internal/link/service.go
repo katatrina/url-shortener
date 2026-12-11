@@ -29,7 +29,12 @@ type Service struct {
 }
 
 // NewService builds the link service. ownDomains are the service's own domains, which links may not point to.
-func NewService(linkRepo *Repository, maxLinksPerUser int, threatLookup ThreatLookup, ownDomains []string) *Service {
+func NewService(
+	linkRepo *Repository,
+	maxLinksPerUser int,
+	threatLookup ThreatLookup,
+	ownDomains []string,
+) *Service {
 	return &Service{
 		linkRepo:        linkRepo,
 		maxLinksPerUser: maxLinksPerUser,
@@ -76,7 +81,7 @@ func (s *Service) checkDestination(ctx context.Context, destinationURL string) e
 	unsafe, err := s.threatLookup.IsUnsafe(ctx, destinationURL)
 	if err != nil {
 		// Fail open: an outage of the lookup service shouldn't stop link creation.
-		slog.WarnContext(ctx, "destination check failed, allowing link", slog.Any("error", err))
+		slog.WarnContext(ctx, "threat lookup failed, allowing link", slog.Any("error", err))
 		return nil
 	}
 	if unsafe {

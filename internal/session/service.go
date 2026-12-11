@@ -13,8 +13,8 @@ type Service struct {
 
 func NewService(sessionRepo *Repository, ttl time.Duration) *Service {
 	return &Service{
-		sessionRepo: sessionRepo,
-		ttl:         ttl,
+		sessionRepo,
+		ttl,
 	}
 }
 

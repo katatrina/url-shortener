@@ -14,7 +14,7 @@ type Repository struct {
 }
 
 func NewRepository(db *pgxpool.Pool) *Repository {
-	return &Repository{db: db}
+	return &Repository{db}
 }
 
 type InsertSessionCommand struct {

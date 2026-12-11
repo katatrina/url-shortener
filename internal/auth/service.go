@@ -20,8 +20,8 @@ type Service struct {
 
 func NewService(userSvc *user.Service, sessionSvc *session.Service) *Service {
 	return &Service{
-		userSvc:    userSvc,
-		sessionSvc: sessionSvc,
+		userSvc,
+		sessionSvc,
 	}
 }
 

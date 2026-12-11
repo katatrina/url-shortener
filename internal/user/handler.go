@@ -13,7 +13,7 @@ type Handler struct {
 }
 
 func NewHandler(svc *Service) *Handler {
-	return &Handler{userSvc: svc}
+	return &Handler{svc}
 }
 
 func (h *Handler) GetMe(c *gin.Context) error {

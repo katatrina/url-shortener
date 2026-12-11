@@ -45,14 +45,12 @@ type FieldError struct {
 }
 
 type AppError struct {
-	HTTPStatus int
-	Code       ErrorCode
-	Message    string
-	Fields     []FieldError
-	// RetryAfter sets the Retry-After header when non-zero.
-	RetryAfter time.Duration
-	// CaptchaRequired tells the client the next attempt needs a captcha.
-	CaptchaRequired bool
+	HTTPStatus      int
+	Code            ErrorCode
+	Message         string
+	Fields          []FieldError
+	RetryAfter      time.Duration // RetryAfter sets the Retry-After header when non-zero.
+	CaptchaRequired bool          // CaptchaRequired tells the client the next attempt needs a captcha.
 }
 
 func (e *AppError) Error() string {
