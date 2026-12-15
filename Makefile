@@ -1,8 +1,6 @@
 DATABASE_URL ?= postgres://root:secret@localhost:5432/url_shortener?sslmode=disable
 MIGRATIONS_DIR = ./migrations
 
-.PHONY: geoip
-
 build:
 	go build ./...
 
@@ -30,15 +28,13 @@ migrate-status:
 seed:
 	./scripts/seed.sh
 
-db2dbml:
-	db2dbml postgres "$(DATABASE_URL)" -o docs/schema.dbml
+COUNTRY_DB = dbip-country-lite.mmdb
 
-GEOIP_DB = geoip/dbip-country-lite.mmdb
-GEOIP_MONTH ?= 2026-08
-
-geoip:
-	mkdir -p geoip
-	curl -fsSL "https://download.db-ip.com/free/dbip-country-lite-$(GEOIP_MONTH).mmdb.gz" | gunzip > $(GEOIP_DB)
+# Usage: make country-db month=YYYY-MM
+country-db:
+	$(if $(month),,$(error month is required: make country-db month=YYYY-MM))
+	curl -fsSL "https://download.db-ip.com/free/dbip-country-lite-$(month).mmdb.gz" -o $(COUNTRY_DB).gz
+	gunzip -f $(COUNTRY_DB).gz
 
 compose:
 	docker compose up -d
