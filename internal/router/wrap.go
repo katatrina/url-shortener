@@ -36,6 +36,24 @@ func writeError(c *gin.Context, err error) {
 	case errors.Is(err, auth.ErrCredentialsIncorrect):
 		response.Fail(c, apperror.New(http.StatusUnauthorized,
 			apperror.CodeCredentialsIncorrect, "Incorrect email or password"))
+	case errors.Is(err, auth.ErrSignupVerificationCodeInvalid):
+		response.Fail(c, apperror.New(http.StatusBadRequest,
+			apperror.CodeSignupVerificationCodeInvalid, "Verification code is invalid"))
+	case errors.Is(err, auth.ErrSignupVerificationCodeExpired):
+		response.Fail(c, apperror.New(http.StatusBadRequest,
+			apperror.CodeSignupVerificationCodeExpired, "Verification code has expired"))
+	case errors.Is(err, auth.ErrSignupVerificationCodeExhausted):
+		response.Fail(c, apperror.New(http.StatusBadRequest,
+			apperror.CodeSignupVerificationCodeExhausted, "Too many wrong attempts"))
+	case errors.Is(err, auth.ErrSignupTicketInvalid):
+		response.Fail(c, apperror.New(http.StatusBadRequest,
+			apperror.CodeSignupTicketInvalid, "Signup ticket is invalid"))
+	case errors.Is(err, auth.ErrMailNotSent):
+		slog.ErrorContext(c.Request.Context(), "mail not sent",
+			slog.Any("error", err),
+		)
+		response.Fail(c, apperror.New(http.StatusServiceUnavailable,
+			apperror.CodeMailUnavailable, "Could not send the email, please try again"))
 	case errors.Is(err, link.ErrSlugExists):
 		response.Fail(c, apperror.New(http.StatusConflict,
 			apperror.CodeSlugAlreadyExists, "Slug already exists"))

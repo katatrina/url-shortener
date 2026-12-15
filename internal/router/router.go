@@ -69,18 +69,21 @@ func newAPIEngine(
 	r.Use(middleware.CORS(cfg.AllowedOrigins...))
 	r.Use(middleware.Recovery(response.Internal))
 	// After CORS so a 429 still carries CORS headers.
-	r.Use(middleware.RateLimit(limits.IPFuse, middleware.ByIP))
+	r.Use(middleware.RateLimit(limits.RequestPerIP, middleware.ByIP))
 
 	authGroup := r.Group("/auth")
 	{
-		authGroup.POST("/signup", middleware.RateLimit(limits.SignupIP, middleware.ByIP), wrap(authHandler.Signup))
-		authGroup.POST("/login", middleware.RateLimit(limits.LoginIP, middleware.ByIP), wrap(authHandler.Login))
+		signupCodeLimit := middleware.RateLimit(limits.SendSignupCodePerIP, middleware.ByIP)
+		authGroup.POST("/signup/code", signupCodeLimit, wrap(authHandler.SendSignupCode))
+		authGroup.POST("/signup/code/resend", signupCodeLimit, wrap(authHandler.ResendSignupCode))
+		authGroup.POST("/signup", middleware.RateLimit(limits.SignupPerIP, middleware.ByIP), wrap(authHandler.Signup))
+		authGroup.POST("/login", middleware.RateLimit(limits.LoginPerIP, middleware.ByIP), wrap(authHandler.Login))
 		authGroup.POST("/logout", wrap(authHandler.Logout))
 	}
 
 	requireAuth := middleware.Auth(sessionSvc)
-	userLimit := middleware.RateLimit(limits.User, middleware.ByUser)
-	linkWriteLimit := middleware.RateLimit(limits.LinkWrite, middleware.ByUser)
+	userLimit := middleware.RateLimit(limits.RequestPerUser, middleware.ByUserID)
+	linkWriteLimit := middleware.RateLimit(limits.LinkWritePerUser, middleware.ByUserID)
 
 	r.GET("/me", requireAuth, userLimit, wrap(userHandler.GetMe))
 

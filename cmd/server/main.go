@@ -19,6 +19,7 @@ import (
 	"github.com/katatrina/url-shortener/internal/config"
 	"github.com/katatrina/url-shortener/internal/link"
 	"github.com/katatrina/url-shortener/internal/logger"
+	"github.com/katatrina/url-shortener/internal/mail"
 	"github.com/katatrina/url-shortener/internal/ratelimit"
 	"github.com/katatrina/url-shortener/internal/router"
 	"github.com/katatrina/url-shortener/internal/safebrowsing"
@@ -32,7 +33,7 @@ const (
 	clickBatchSize     = 100
 	clickFlushInterval = 5 * time.Second
 
-	countryDBPath = "geoip/dbip-country-lite.mmdb"
+	countryDBPath = "dbip-country-lite.mmdb"
 )
 
 func main() {
@@ -105,8 +106,21 @@ func run() error {
 		turnstileExpectedHostname = cfg.FrontendHostname()
 	}
 	turnstileClient := turnstile.NewClient(cfg.TurnstileSecretKey, turnstileExpectedHostname)
-	loginGuard := auth.NewLoginGuard(rateLimits.LoginFailIP, rateLimits.LoginFailEmail, turnstileClient)
-	authHandler := auth.NewHandler(auth.NewService(userSvc, sessionSvc), rateLimits.LoginEmail, loginGuard, turnstileClient)
+	var mailer auth.Mailer = mail.NewLogSender()
+	if cfg.MailProvider == config.MailProviderResend {
+		mailer = mail.NewResendSender(cfg.MailAPIKey, cfg.MailFrom)
+	}
+	authSvc := auth.NewService(userSvc, sessionSvc, auth.NewOTPCodeRepository(db), mailer)
+	loginGuard := auth.NewLoginGuard(rateLimits.LoginFailurePerIP, rateLimits.LoginFailurePerEmail, turnstileClient)
+	authHandler := auth.NewHandler(
+		authSvc,
+		rateLimits.LoginPerEmail,
+		rateLimits.SignupMailPerEmailMinute,
+		rateLimits.SignupMailPerEmailDay,
+		rateLimits.SignupMailPerIPDay,
+		loginGuard,
+		turnstileClient,
+	)
 	userHandler := user.NewHandler(userSvc)
 	var linkThreatLookup link.ThreatLookup
 	if cfg.SafeBrowsingAPIKey != "" {

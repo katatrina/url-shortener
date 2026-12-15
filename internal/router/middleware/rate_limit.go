@@ -15,8 +15,8 @@ func ByIP(c *gin.Context) string {
 	return c.ClientIP()
 }
 
-// ByUser must run after Auth.
-func ByUser(c *gin.Context) string {
+// ByUserID must run after Auth.
+func ByUserID(c *gin.Context) string {
 	return session.UserID(c.Request.Context())
 }
 

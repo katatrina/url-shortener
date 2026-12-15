@@ -9,16 +9,16 @@ import (
 
 // LoginGuard asks for a captcha once an IP or an email has too many failed logins.
 type LoginGuard struct {
-	failIPCounter    ratelimit.Counter
-	failEmailCounter ratelimit.Counter
-	captchaVerifier  CaptchaVerifier
+	failurePerIPCounter    ratelimit.Counter
+	failurePerEmailCounter ratelimit.Counter
+	captchaVerifier        CaptchaVerifier
 }
 
-func NewLoginGuard(failIPCounter, failEmailCounter ratelimit.Counter, captchaVerifier CaptchaVerifier) *LoginGuard {
+func NewLoginGuard(failurePerIPCounter, failurePerEmailCounter ratelimit.Counter, captchaVerifier CaptchaVerifier) *LoginGuard {
 	return &LoginGuard{
-		failIPCounter:    failIPCounter,
-		failEmailCounter: failEmailCounter,
-		captchaVerifier:  captchaVerifier,
+		failurePerIPCounter:    failurePerIPCounter,
+		failurePerEmailCounter: failurePerEmailCounter,
+		captchaVerifier:        captchaVerifier,
 	}
 }
 
@@ -33,17 +33,17 @@ func (g *LoginGuard) CheckCaptcha(ctx context.Context, ip, email, token string) 
 
 // RecordFailure counts a wrong password and reports whether the next attempt needs a captcha.
 func (g *LoginGuard) RecordFailure(ip, email string) (captchaRequired bool) {
-	g.failIPCounter.Allow(ip)
-	g.failEmailCounter.Allow(email)
+	g.failurePerIPCounter.Allow(ip)
+	g.failurePerEmailCounter.Allow(email)
 	return g.captchaRequired(ip, email)
 }
 
 // RecordSuccess clears the email counter. The IP counter stays, so a login to
 // one's own account can't wipe the failures spent on others.
 func (g *LoginGuard) RecordSuccess(email string) {
-	g.failEmailCounter.Reset(email)
+	g.failurePerEmailCounter.Reset(email)
 }
 
 func (g *LoginGuard) captchaRequired(ip, email string) bool {
-	return g.failIPCounter.Exhausted(ip) || g.failEmailCounter.Exhausted(email)
+	return g.failurePerIPCounter.Exhausted(ip) || g.failurePerEmailCounter.Exhausted(email)
 }
