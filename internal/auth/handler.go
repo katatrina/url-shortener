@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/katatrina/url-shortener/internal/apperror"
@@ -14,38 +15,113 @@ import (
 )
 
 type Handler struct {
-	authSvc           *Service
-	loginEmailLimiter ratelimit.Limiter
-	loginGuard        *LoginGuard
-	captchaVerifier   CaptchaVerifier
+	authSvc                         *Service
+	loginPerEmailLimiter            ratelimit.Limiter
+	signupMailPerEmailMinuteLimiter ratelimit.Limiter
+	signupMailPerEmailDayLimiter    ratelimit.Limiter
+	signupMailPerIPDayLimiter       ratelimit.Limiter
+	loginGuard                      *LoginGuard
+	captchaVerifier                 CaptchaVerifier
 }
 
 func NewHandler(
 	authSvc *Service,
-	loginEmailLimiter ratelimit.Limiter,
+	loginPerEmailLimiter ratelimit.Limiter,
+	signupMailPerEmailMinuteLimiter ratelimit.Limiter,
+	signupMailPerEmailDayLimiter ratelimit.Limiter,
+	signupMailPerIPDayLimiter ratelimit.Limiter,
 	loginGuard *LoginGuard,
 	captchaVerifier CaptchaVerifier,
 ) *Handler {
 	return &Handler{
-		authSvc,
-		loginEmailLimiter,
-		loginGuard,
-		captchaVerifier,
+		authSvc:                         authSvc,
+		loginPerEmailLimiter:            loginPerEmailLimiter,
+		signupMailPerEmailMinuteLimiter: signupMailPerEmailMinuteLimiter,
+		signupMailPerEmailDayLimiter:    signupMailPerEmailDayLimiter,
+		signupMailPerIPDayLimiter:       signupMailPerIPDayLimiter,
+		loginGuard:                      loginGuard,
+		captchaVerifier:                 captchaVerifier,
 	}
 }
 
+// SendSignupCode mails the code the signup step needs.
+func (h *Handler) SendSignupCode(c *gin.Context) error {
+	var req SendSignupCodeRequest
+	if err := request.ShouldBindJSON(c, &req); err != nil {
+		return err
+	}
+
+	ctx, ip := c.Request.Context(), c.ClientIP()
+	if appErr := requireCaptcha(ctx, h.captchaVerifier, req.CaptchaToken, signupCaptchaAction, ip); appErr != nil {
+		return appErr
+	}
+	if err := h.authSvc.EnsureEmailAvailable(ctx, req.Email); err != nil {
+		return err
+	}
+	if appErr := h.takeSignupMailQuota(ip, req.Email); appErr != nil {
+		return appErr
+	}
+
+	ticket, err := h.authSvc.SendSignupCode(ctx, req.Email)
+	if err != nil {
+		return err
+	}
+
+	return response.Success(c, http.StatusAccepted, SignupCodeResponse{Ticket: ticket})
+}
+
+// ResendSignupCode mails a fresh code for a ticket. It needs no captcha: the
+// ticket already cost one and only mails the same email.
+func (h *Handler) ResendSignupCode(c *gin.Context) error {
+	var req ResendSignupCodeRequest
+	if err := request.ShouldBindJSON(c, &req); err != nil {
+		return err
+	}
+
+	ctx := c.Request.Context()
+	// Another tab or device may have finished signing up, which drops the ticket.
+	if err := h.authSvc.EnsureEmailAvailable(ctx, req.Email); err != nil {
+		return err
+	}
+	// Checked before the quota, so a made-up ticket can't use up someone's mails.
+	if err := h.authSvc.CheckSignupTicket(ctx, req.Email, req.Ticket); err != nil {
+		return err
+	}
+	if appErr := h.takeSignupMailQuota(c.ClientIP(), req.Email); appErr != nil {
+		return appErr
+	}
+
+	if err := h.authSvc.ResendSignupCode(ctx, req.Email, req.Ticket); err != nil {
+		return err
+	}
+
+	return response.NoContent(c)
+}
+
+// takeSignupMailQuota counts one mail right before it is sent. It isn't given back
+// if sending fails, since the provider may have counted it anyway.
+func (h *Handler) takeSignupMailQuota(ip, email string) *apperror.AppError {
+	emailKey := strings.ToLower(email)
+	if ok, wait := h.signupMailPerEmailMinuteLimiter.Allow(emailKey); !ok {
+		return apperror.RateLimited(wait)
+	}
+	if ok, wait := h.signupMailPerIPDayLimiter.Allow(ip); !ok {
+		return apperror.RateLimited(wait)
+	}
+	if ok, wait := h.signupMailPerEmailDayLimiter.Allow(emailKey); !ok {
+		return apperror.RateLimited(wait)
+	}
+	return nil
+}
+
 func (h *Handler) Signup(c *gin.Context) error {
+	// Binding checks the password too, so a bad one doesn't use up the code.
 	var req SignupRequest
 	if err := request.ShouldBindJSON(c, &req); err != nil {
 		return err
 	}
 
-	// Before the service so a bot without a token costs no bcrypt.
-	if appErr := requireCaptcha(c.Request.Context(), h.captchaVerifier, req.CaptchaToken, signupCaptchaAction, c.ClientIP()); appErr != nil {
-		return appErr
-	}
-
-	result, err := h.authSvc.Signup(c.Request.Context(), SignupParams{Email: req.Email, Password: req.Password})
+	result, err := h.authSvc.Signup(c.Request.Context(), SignupParams(req))
 	if err != nil {
 		return err
 	}
@@ -61,28 +137,28 @@ func (h *Handler) Login(c *gin.Context) error {
 		return err
 	}
 
+	ip, emailKey := c.ClientIP(), strings.ToLower(req.Email)
+
+	// Checked before the email limit, so requests without a captcha can't use up the owner's logins.
+	if appErr := h.loginGuard.CheckCaptcha(c.Request.Context(), ip, emailKey, req.CaptchaToken); appErr != nil {
+		return appErr
+	}
+
 	// Checked before the password check so a throttled email costs no bcrypt.
-	if ok, wait := h.loginEmailLimiter.Allow(req.Email); !ok {
+	if ok, wait := h.loginPerEmailLimiter.Allow(emailKey); !ok {
 		return apperror.RateLimited(wait)
 	}
 
-	ip := c.ClientIP()
-	if appErr := h.loginGuard.CheckCaptcha(c.Request.Context(), ip, req.Email, req.CaptchaToken); appErr != nil {
-		return appErr
-	}
-
 	result, err := h.authSvc.Login(c.Request.Context(), LoginParams{Email: req.Email, Password: req.Password})
-	if errors.Is(err, ErrCredentialsIncorrect) {
-		// Unknown emails count the same, so the captcha reveals no accounts.
-		appErr := apperror.New(http.StatusUnauthorized, apperror.CodeCredentialsIncorrect, "Incorrect email or password")
-		appErr.CaptchaRequired = h.loginGuard.RecordFailure(ip, req.Email)
-		return appErr
+	// Unknown emails count the same, so the captcha reveals no accounts.
+	if errors.Is(err, ErrCredentialsIncorrect) && h.loginGuard.RecordFailure(ip, emailKey) {
+		c.Header("Captcha-Required-Next-Time", "true")
 	}
 	if err != nil {
 		return err
 	}
 
-	h.loginGuard.RecordSuccess(req.Email)
+	h.loginGuard.RecordSuccess(emailKey)
 
 	session.SetCookie(c.Writer, result.SessionToken, result.SessionExpiresAt)
 

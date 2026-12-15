@@ -69,7 +69,20 @@ type Config struct {
 	// TurnstileSecretKey verifies captcha tokens on signup and suspicious logins.
 	// Local uses Cloudflare's always-pass test secret.
 	TurnstileSecretKey string `env:"TURNSTILE_SECRET_KEY,required"`
+
+	// MailProvider picks how mails go out: "log" writes them to the log (local
+	// only), "resend" sends them through Resend with MailAPIKey and MailFrom.
+	MailProvider MailProvider `env:"MAIL_PROVIDER" envDefault:"log"`
+	MailAPIKey   string       `env:"MAIL_API_KEY"`
+	MailFrom     string       `env:"MAIL_FROM"`
 }
+
+type MailProvider string
+
+const (
+	MailProviderLog    MailProvider = "log"
+	MailProviderResend MailProvider = "resend"
+)
 
 func (c *Config) Validate() error {
 	if !c.Env.IsValid() {
@@ -94,6 +107,20 @@ func (c *Config) Validate() error {
 	frontendURL, err := url.Parse(c.FrontendURL)
 	if err != nil || (frontendURL.Scheme != "http" && frontendURL.Scheme != "https") || frontendURL.Host == "" {
 		return fmt.Errorf("invalid FRONTEND_URL %q (must be an http(s) origin)", c.FrontendURL)
+	}
+
+	switch c.MailProvider {
+	case MailProviderLog:
+		// The log sender writes addresses and codes to the log.
+		if c.Env.IsProd() {
+			return fmt.Errorf("MAIL_PROVIDER %q is not allowed in prod", c.MailProvider)
+		}
+	case MailProviderResend:
+		if c.MailAPIKey == "" || c.MailFrom == "" {
+			return fmt.Errorf("MAIL_PROVIDER %q needs MAIL_API_KEY and MAIL_FROM", c.MailProvider)
+		}
+	default:
+		return fmt.Errorf("invalid MAIL_PROVIDER %q (must be 'log' or 'resend')", c.MailProvider)
 	}
 
 	return nil
@@ -137,5 +164,7 @@ func (c *Config) Log() {
 		slog.Int("MAX_LINKS_PER_USER", c.MaxLinksPerUser),
 		slog.Bool("SAFE_BROWSING_ENABLED", c.SafeBrowsingAPIKey != ""),
 		slog.Bool("TURNSTILE_SECRET_SET", c.TurnstileSecretKey != ""),
+		slog.String("MAIL_PROVIDER", string(c.MailProvider)),
+		slog.String("MAIL_FROM", c.MailFrom),
 	)
 }

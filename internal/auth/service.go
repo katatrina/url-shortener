@@ -14,20 +14,24 @@ import (
 const bcryptCost = 12
 
 type Service struct {
-	userSvc    *user.Service
-	sessionSvc *session.Service
+	userSvc     *user.Service
+	sessionSvc  *session.Service
+	otpCodeRepo *OTPCodeRepository
+	mailer      Mailer
 }
 
-func NewService(userSvc *user.Service, sessionSvc *session.Service) *Service {
+func NewService(
+	userSvc *user.Service,
+	sessionSvc *session.Service,
+	otpCodeRepo *OTPCodeRepository,
+	mailer Mailer,
+) *Service {
 	return &Service{
-		userSvc,
-		sessionSvc,
+		userSvc:     userSvc,
+		sessionSvc:  sessionSvc,
+		otpCodeRepo: otpCodeRepo,
+		mailer:      mailer,
 	}
-}
-
-type SignupParams struct {
-	Email    string
-	Password string
 }
 
 type AuthResult struct {
@@ -42,28 +46,6 @@ func newAuthResult(u *user.User, token string, sess *session.Session) *AuthResul
 		SessionToken:     token,
 		SessionExpiresAt: sess.ExpiresAt,
 	}
-}
-
-func (s *Service) Signup(ctx context.Context, arg SignupParams) (*AuthResult, error) {
-	passwordHash, err := bcrypt.GenerateFromPassword([]byte(arg.Password), bcryptCost)
-	if err != nil {
-		return nil, fmt.Errorf("hash password: %w", err)
-	}
-
-	u, err := s.userSvc.CreateUser(ctx, user.CreateUserParams{
-		Email:        arg.Email,
-		PasswordHash: string(passwordHash),
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	token, sess, err := s.sessionSvc.Create(ctx, u.ID)
-	if err != nil {
-		return nil, err
-	}
-
-	return newAuthResult(u, token, sess), nil
 }
 
 type LoginParams struct {

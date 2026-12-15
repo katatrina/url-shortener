@@ -51,7 +51,7 @@ func (r *Repository) FindByEmail(ctx context.Context, email string) (*User, erro
 	query := `
 		SELECT id, email, full_name, password_hash, created_at, updated_at
 		FROM users
-		WHERE lower(email) = $1
+		WHERE lower(email) = lower($1)
 	`
 
 	rows, _ := r.db.Query(ctx, query, email)

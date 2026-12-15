@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mã xác thực Tinyl</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;">
+<!-- Inbox preview text, hidden in the body. -->
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Mã xác thực đăng ký Tinyl, hết hạn sau {{.Minutes}}
+    phút.
+</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;">
+    <tr>
+        <td align="center" style="padding:32px 16px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                   style="max-width:480px;background-color:#ffffff;border-radius:8px;">
+                <tr>
+                    <td style="padding:32px 32px 8px;font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:bold;color:#18181b;">
+                        Tinyl
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding:8px 32px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;color:#3f3f46;">
+                        Dùng mã dưới đây để hoàn tất đăng ký tài khoản Tinyl.
+                    </td>
+                </tr>
+                <tr>
+                    <td align="center" style="padding:24px 32px;">
+                        <div style="display:inline-block;padding:12px 24px;background-color:#f4f4f5;border-radius:6px;font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:bold;letter-spacing:8px;color:#18181b;">
+                            {{.Code}}
+                        </div>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding:0 32px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;color:#52525b;">
+                        Mã hết hạn sau {{.Minutes}} phút. Không chia sẻ mã này với bất kỳ ai.
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding:16px 32px 32px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;color:#52525b;">
+                        Nếu bạn không đăng ký, hãy bỏ qua email này.
+                    </td>
+                </tr>
+            </table>
+            <p style="margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#a1a1aa;">Email tự
+                động từ Tinyl, vui lòng không trả lời.</p>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

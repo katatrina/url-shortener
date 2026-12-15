@@ -8,23 +8,29 @@ import (
 type ErrorCode string
 
 const (
-	CodeJSONFormatInvalid        ErrorCode = "INVALID_JSON_FORMAT"
-	CodeValidationFailed         ErrorCode = "VALIDATION_FAILED"
-	CodeEmailAlreadyExists       ErrorCode = "EMAIL_ALREADY_EXISTS"
-	CodeInternalServerError      ErrorCode = "INTERNAL_SERVER_ERROR"
-	CodeCredentialsIncorrect     ErrorCode = "INCORRECT_CREDENTIALS"
-	CodeUnauthorized             ErrorCode = "UNAUTHORIZED"
-	CodePayloadTooLarge          ErrorCode = "PAYLOAD_TOO_LARGE"
-	CodeSlugAlreadyExists        ErrorCode = "SLUG_ALREADY_EXISTS"
-	CodeLinkQuotaExceeded        ErrorCode = "LINK_QUOTA_EXCEEDED"
-	CodeLinkNotFound             ErrorCode = "LINK_NOT_FOUND"
-	CodeDestinationURLNotAllowed ErrorCode = "DESTINATION_URL_NOT_ALLOWED"
-	CodeDestinationURLUnsafe     ErrorCode = "DESTINATION_URL_UNSAFE"
-	CodeUserNotFound             ErrorCode = "USER_NOT_FOUND"
-	CodeRateLimited              ErrorCode = "RATE_LIMITED"
-	CodeRouteNotFound            ErrorCode = "ROUTE_NOT_FOUND"
-	CodeCaptchaRequired          ErrorCode = "CAPTCHA_REQUIRED"
-	CodeCaptchaInvalid           ErrorCode = "CAPTCHA_INVALID"
+	CodeJSONFormatInvalid               ErrorCode = "INVALID_JSON_FORMAT"
+	CodeValidationFailed                ErrorCode = "VALIDATION_FAILED"
+	CodeEmailAlreadyExists              ErrorCode = "EMAIL_ALREADY_EXISTS"
+	CodeInternalServerError             ErrorCode = "INTERNAL_SERVER_ERROR"
+	CodeCredentialsIncorrect            ErrorCode = "INCORRECT_CREDENTIALS"
+	CodeUnauthorized                    ErrorCode = "UNAUTHORIZED"
+	CodePayloadTooLarge                 ErrorCode = "PAYLOAD_TOO_LARGE"
+	CodeSlugAlreadyExists               ErrorCode = "SLUG_ALREADY_EXISTS"
+	CodeLinkQuotaExceeded               ErrorCode = "LINK_QUOTA_EXCEEDED"
+	CodeLinkNotFound                    ErrorCode = "LINK_NOT_FOUND"
+	CodeDestinationURLNotAllowed        ErrorCode = "DESTINATION_URL_NOT_ALLOWED"
+	CodeDestinationURLUnsafe            ErrorCode = "DESTINATION_URL_UNSAFE"
+	CodeUserNotFound                    ErrorCode = "USER_NOT_FOUND"
+	CodeRateLimited                     ErrorCode = "RATE_LIMITED"
+	CodeRouteNotFound                   ErrorCode = "ROUTE_NOT_FOUND"
+	CodeCaptchaRequired                 ErrorCode = "CAPTCHA_REQUIRED"
+	CodeCaptchaInvalid                  ErrorCode = "CAPTCHA_INVALID"
+	CodeCaptchaUnavailable              ErrorCode = "CAPTCHA_UNAVAILABLE"
+	CodeSignupVerificationCodeInvalid   ErrorCode = "SIGNUP_VERIFICATION_CODE_INVALID"
+	CodeSignupVerificationCodeExpired   ErrorCode = "SIGNUP_VERIFICATION_CODE_EXPIRED"
+	CodeSignupVerificationCodeExhausted ErrorCode = "SIGNUP_VERIFICATION_CODE_EXHAUSTED"
+	CodeSignupTicketInvalid             ErrorCode = "SIGNUP_TICKET_INVALID"
+	CodeMailUnavailable                 ErrorCode = "MAIL_UNAVAILABLE"
 )
 
 type FieldErrorCode string
@@ -45,12 +51,11 @@ type FieldError struct {
 }
 
 type AppError struct {
-	HTTPStatus      int
-	Code            ErrorCode
-	Message         string
-	Fields          []FieldError
-	RetryAfter      time.Duration // RetryAfter sets the Retry-After header when non-zero.
-	CaptchaRequired bool          // CaptchaRequired tells the client the next attempt needs a captcha.
+	HTTPStatus int
+	Code       ErrorCode
+	Message    string
+	Fields     []FieldError
+	RetryAfter time.Duration // RetryAfter sets the Retry-After header when non-zero.
 }
 
 func (e *AppError) Error() string {

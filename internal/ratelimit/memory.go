@@ -95,28 +95,38 @@ func (s *MemoryStore) Cleanup() {
 
 // Set holds one store per policy.
 type Set struct {
-	IPFuse     *MemoryStore
-	LoginIP    *MemoryStore
-	LoginEmail *MemoryStore
-	SignupIP   *MemoryStore
-	User       *MemoryStore
-	LinkWrite  *MemoryStore
+	RequestPerIP     *MemoryStore
+	RequestPerUser   *MemoryStore
+	LinkWritePerUser *MemoryStore
 
-	LoginFailIP    *MemoryStore
-	LoginFailEmail *MemoryStore
+	LoginPerIP           *MemoryStore
+	LoginPerEmail        *MemoryStore
+	LoginFailurePerIP    *MemoryStore
+	LoginFailurePerEmail *MemoryStore
+
+	SendSignupCodePerIP      *MemoryStore
+	SignupPerIP              *MemoryStore
+	SignupMailPerEmailMinute *MemoryStore
+	SignupMailPerEmailDay    *MemoryStore
+	SignupMailPerIPDay       *MemoryStore
 }
 
 func NewSet() *Set {
 	return &Set{
-		IPFuse:     NewMemoryStore(PolicyIPFuse),
-		LoginIP:    NewMemoryStore(PolicyLoginIP),
-		LoginEmail: NewMemoryStore(PolicyLoginEmail),
-		SignupIP:   NewMemoryStore(PolicySignupIP),
-		User:       NewMemoryStore(PolicyUser),
-		LinkWrite:  NewMemoryStore(PolicyLinkWrite),
+		RequestPerIP:     NewMemoryStore(PolicyRequestPerIP),
+		RequestPerUser:   NewMemoryStore(PolicyRequestPerUser),
+		LinkWritePerUser: NewMemoryStore(PolicyLinkWritePerUser),
 
-		LoginFailIP:    NewMemoryStore(PolicyLoginFailureIP),
-		LoginFailEmail: NewMemoryStore(PolicyLoginFailureEmail),
+		LoginPerIP:           NewMemoryStore(PolicyLoginPerIP),
+		LoginPerEmail:        NewMemoryStore(PolicyLoginPerEmail),
+		LoginFailurePerIP:    NewMemoryStore(PolicyLoginFailurePerIP),
+		LoginFailurePerEmail: NewMemoryStore(PolicyLoginFailurePerEmail),
+
+		SendSignupCodePerIP:      NewMemoryStore(PolicySendSignupCodePerIP),
+		SignupPerIP:              NewMemoryStore(PolicySignupPerIP),
+		SignupMailPerEmailMinute: NewMemoryStore(PolicySignupMailPerEmailMinute),
+		SignupMailPerEmailDay:    NewMemoryStore(PolicySignupMailPerEmailDay),
+		SignupMailPerIPDay:       NewMemoryStore(PolicySignupMailPerIPDay),
 	}
 }
 
@@ -125,7 +135,12 @@ func (s *Set) RunCleanup(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
-	stores := []*MemoryStore{s.IPFuse, s.LoginIP, s.LoginEmail, s.SignupIP, s.User, s.LinkWrite, s.LoginFailIP, s.LoginFailEmail}
+	stores := []*MemoryStore{
+		s.RequestPerIP, s.RequestPerUser, s.LinkWritePerUser,
+		s.LoginPerIP, s.LoginPerEmail, s.LoginFailurePerIP, s.LoginFailurePerEmail,
+		s.SendSignupCodePerIP, s.SignupPerIP,
+		s.SignupMailPerEmailMinute, s.SignupMailPerEmailDay, s.SignupMailPerIPDay,
+	}
 	for {
 		select {
 		case <-ctx.Done():

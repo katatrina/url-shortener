@@ -3,7 +3,6 @@ package user
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/google/uuid"
 )
@@ -37,7 +36,7 @@ func (s *Service) CreateUser(ctx context.Context, arg CreateUserParams) (*User, 
 }
 
 func (s *Service) GetUserByEmail(ctx context.Context, email string) (*User, error) {
-	user, err := s.userRepo.FindByEmail(ctx, strings.ToLower(email))
+	user, err := s.userRepo.FindByEmail(ctx, email)
 	if err != nil {
 		return nil, fmt.Errorf("find user by email: %w", err)
 	}

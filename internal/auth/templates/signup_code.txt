@@ -1,0 +1,11 @@
+Mã xác thực Tinyl của bạn:
+
+    {{.Code}}
+
+Dùng mã này để hoàn tất đăng ký tài khoản Tinyl.
+Mã hết hạn sau {{.Minutes}} phút.
+
+Không chia sẻ mã này với bất kỳ ai.
+Nếu bạn không đăng ký, hãy bỏ qua email này.
+
+— Tinyl

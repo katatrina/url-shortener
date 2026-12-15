@@ -11,6 +11,4 @@ type errorBody struct {
 	Code    apperror.ErrorCode    `json:"code"`
 	Message string                `json:"message"`
 	Fields  []apperror.FieldError `json:"fields,omitempty"`
-
-	CaptchaRequired bool `json:"captchaRequired,omitempty"`
 }

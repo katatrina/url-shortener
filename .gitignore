@@ -24,9 +24,6 @@ coverage.*
 # Tooling
 dbml-error.log
 
-# GeoIP database (downloaded via `make geoip`, monthly, not committed)
-geoip/*.mmdb
-
 # OS
 .DS_Store
 Thumbs.db
