@@ -47,6 +47,14 @@ type findResponse struct {
 	Matches []json.RawMessage `json:"matches"`
 }
 
+// errorResponse is the error body Google APIs send with a non-2xx status.
+type errorResponse struct {
+	Error struct {
+		Status  string `json:"status"`
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
 // IsUnsafe reports whether Safe Browsing lists the URL as malware, phishing or unwanted software.
 func (c *Client) IsUnsafe(ctx context.Context, url string) (bool, error) {
 	var body findRequest
@@ -59,12 +67,12 @@ func (c *Client) IsUnsafe(ctx context.Context, url string) (bool, error) {
 
 	payload, err := json.Marshal(body)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("safe browsing: %w", err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(payload))
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("safe browsing: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	// In a header rather than the query string, so the key never ends up in logged URLs.
@@ -72,12 +80,16 @@ func (c *Client) IsUnsafe(ctx context.Context, url string) (bool, error) {
 
 	res, err := c.httpClient.Do(req)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("safe browsing: %w", err)
 	}
 	defer func() { _ = res.Body.Close() }()
 
-	if res.StatusCode != http.StatusOK {
-		return false, fmt.Errorf("safe browsing: unexpected status %d", res.StatusCode)
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		// The body says why (bad key, API not enabled, quota); read best effort.
+		var errResp errorResponse
+		_ = json.NewDecoder(res.Body).Decode(&errResp)
+		return false, fmt.Errorf("safe browsing: responded %d (status=%q message=%q)",
+			res.StatusCode, errResp.Error.Status, errResp.Error.Message)
 	}
 
 	var findResp findResponse

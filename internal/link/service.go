@@ -81,7 +81,8 @@ func (s *Service) checkDestination(ctx context.Context, destinationURL string) e
 	unsafe, err := s.threatLookup.IsUnsafe(ctx, destinationURL)
 	if err != nil {
 		// Fail open: an outage of the lookup service shouldn't stop link creation.
-		slog.WarnContext(ctx, "threat lookup failed, allowing link", slog.Any("error", err))
+		// Error level, since every failure is a link that skipped the check.
+		slog.ErrorContext(ctx, "threat lookup failed, allowing link", slog.Any("error", err))
 		return nil
 	}
 	if unsafe {

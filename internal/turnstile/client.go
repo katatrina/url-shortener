@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -41,9 +40,19 @@ type siteverifyResponse struct {
 	} `json:"metadata"`
 }
 
-// Verify reports whether the token is good for this action. An error just means
-// Cloudflare could not be reached or gave no usable answer.
-func (c *Client) Verify(ctx context.Context, token, action, remoteIP string) (bool, error) {
+// tokenErrorCodes are the siteverify error codes caused by the token itself.
+// Any other code (bad secret, bad request, internal-error) is our setup or
+// Cloudflare failing, not the user.
+var tokenErrorCodes = map[string]bool{
+	"missing-input-response": true,
+	"invalid-input-response": true,
+	"timeout-or-duplicate":   true,
+}
+
+// Verify reports whether the token is good for this action. false with a nil
+// error means the token was rejected; an error means no trustworthy answer
+// (Cloudflare unreachable or failing, or a bad secret).
+func (c *Client) Verify(ctx context.Context, token, action, remoteIP string) (valid bool, err error) {
 	form := url.Values{
 		"secret":   {c.secretKey},
 		"response": {token},
@@ -62,7 +71,7 @@ func (c *Client) Verify(ctx context.Context, token, action, remoteIP string) (bo
 	}
 	defer func() { _ = res.Body.Close() }()
 
-	if res.StatusCode >= 500 {
+	if res.StatusCode < 200 || res.StatusCode > 299 {
 		return false, fmt.Errorf("turnstile: unexpected status %d", res.StatusCode)
 	}
 
@@ -71,18 +80,22 @@ func (c *Client) Verify(ctx context.Context, token, action, remoteIP string) (bo
 		return false, fmt.Errorf("turnstile: decode response: %w", err)
 	}
 
-	var reason string
-	switch {
-	case !verifyResp.Success:
-		reason = "error codes " + strings.Join(verifyResp.ErrorCodes, ",")
-	case verifyResp.Action != action && !verifyResp.Metadata.ResultWithTestingKey: // Test keys answer with no action; they pass every token anyway.
-		reason = fmt.Sprintf("action %q, want %q", verifyResp.Action, action)
-	case c.expectedHostname != "" && verifyResp.Hostname != c.expectedHostname:
-		reason = fmt.Sprintf("hostname %q, want %q", verifyResp.Hostname, c.expectedHostname)
-	default:
-		return true, nil
+	if !verifyResp.Success {
+		for _, code := range verifyResp.ErrorCodes {
+			if !tokenErrorCodes[code] {
+				return false, fmt.Errorf("turnstile: error codes %s", strings.Join(verifyResp.ErrorCodes, ","))
+			}
+		}
+		return false, nil
 	}
 
-	slog.DebugContext(ctx, "turnstile token rejected", slog.String("reason", reason))
-	return false, nil
+	// Test keys answer with no action; they pass every token anyway.
+	if verifyResp.Action != action && !verifyResp.Metadata.ResultWithTestingKey {
+		return false, nil
+	}
+	if c.expectedHostname != "" && verifyResp.Hostname != c.expectedHostname {
+		return false, nil
+	}
+
+	return true, nil
 }
