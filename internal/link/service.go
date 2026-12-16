@@ -24,7 +24,7 @@ type ThreatLookup interface {
 type Service struct {
 	linkRepo        *Repository
 	maxLinksPerUser int
-	threatLookup    ThreatLookup // nil: no threat lookup
+	threatLookup    ThreatLookup
 	blockedDomains  []string
 }
 
@@ -73,9 +73,6 @@ func (s *Service) CreateLink(ctx context.Context, arg CreateLinkParams) (*Link, 
 func (s *Service) checkDestination(ctx context.Context, destinationURL string) error {
 	if err := checkDestinationRules(destinationURL, s.blockedDomains); err != nil {
 		return err
-	}
-	if s.threatLookup == nil {
-		return nil
 	}
 
 	unsafe, err := s.threatLookup.IsUnsafe(ctx, destinationURL)
