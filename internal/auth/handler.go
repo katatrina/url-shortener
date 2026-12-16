@@ -22,6 +22,9 @@ type Handler struct {
 	signupMailPerIPDayLimiter       ratelimit.Limiter
 	loginGuard                      *LoginGuard
 	captchaVerifier                 CaptchaVerifier
+	googleLoginPerIPLimiter         ratelimit.Limiter
+	googleClient                    GoogleClient
+	frontendURL                     string
 }
 
 func NewHandler(
@@ -32,6 +35,9 @@ func NewHandler(
 	signupMailPerIPDayLimiter ratelimit.Limiter,
 	loginGuard *LoginGuard,
 	captchaVerifier CaptchaVerifier,
+	googleLoginPerIPLimiter ratelimit.Limiter,
+	googleClient GoogleClient,
+	frontendURL string,
 ) *Handler {
 	return &Handler{
 		authSvc:                         authSvc,
@@ -41,6 +47,9 @@ func NewHandler(
 		signupMailPerIPDayLimiter:       signupMailPerIPDayLimiter,
 		loginGuard:                      loginGuard,
 		captchaVerifier:                 captchaVerifier,
+		googleLoginPerIPLimiter:         googleLoginPerIPLimiter,
+		googleClient:                    googleClient,
+		frontendURL:                     strings.TrimRight(frontendURL, "/"),
 	}
 }
 

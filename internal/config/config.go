@@ -32,24 +32,24 @@ func (e Environment) IsProd() bool {
 }
 
 type Config struct {
-	Env         Environment   `env:"ENV,required"`
-	DatabaseURL string        `env:"DATABASE_URL,required"`
-	LogLevel    string        `env:"LOG_LEVEL,required"`
+	Env         Environment   `env:"ENV,notEmpty"`
+	DatabaseURL string        `env:"DATABASE_URL,notEmpty"`
+	LogLevel    string        `env:"LOG_LEVEL,notEmpty"`
 	SessionTTL  time.Duration `env:"SESSION_TTL" envDefault:"168h"`
 
 	// ShortURLBase is the public origin short links are built on (scheme + host,
 	// no trailing path), e.g. "https://short.example".
-	ShortURLBase   string   `env:"SHORT_URL_BASE,required"`
-	AllowedOrigins []string `env:"ALLOWED_ORIGINS,required"`
+	ShortURLBase   string   `env:"SHORT_URL_BASE,notEmpty"`
+	AllowedOrigins []string `env:"ALLOWED_ORIGINS,notEmpty"`
 
 	// RedirectHost is the bare host used to match incoming requests against the
 	// redirect service. Configured separately from ShortURLBase; keep the two in
 	// sync (the host here must equal the host in SHORT_URL_BASE).
-	RedirectHost string `env:"REDIRECT_HOST,required"`
+	RedirectHost string `env:"REDIRECT_HOST,notEmpty"`
 
 	// FrontendURL is the frontend's origin, e.g. "https://app.example". The redirect host's
 	// pages link to it, its root path redirects there, and captcha tokens must come from its host.
-	FrontendURL string `env:"FRONTEND_URL,required"`
+	FrontendURL string `env:"FRONTEND_URL,notEmpty"`
 
 	// TrustedPlatform names the header the hosting platform's edge proxy sets
 	// with the real client IP (e.g. "Fly-Client-IP" on Fly.io). When set, Gin
@@ -63,12 +63,18 @@ type Config struct {
 	// sane value — a missing value shouldn't stop the app from booting.
 	MaxLinksPerUser int `env:"MAX_LINKS_PER_USER" envDefault:"10"`
 
-	// SafeBrowsingAPIKey enables the Google Safe Browsing check on new links. Empty skips the check (local dev).
-	SafeBrowsingAPIKey string `env:"SAFE_BROWSING_API_KEY"`
+	// SafeBrowsingAPIKey is for the Google Safe Browsing check on new links.
+	SafeBrowsingAPIKey string `env:"SAFE_BROWSING_API_KEY,notEmpty"`
 
 	// TurnstileSecretKey verifies captcha tokens on signup and suspicious logins.
 	// Local uses Cloudflare's always-pass test secret.
-	TurnstileSecretKey string `env:"TURNSTILE_SECRET_KEY,required"`
+	TurnstileSecretKey string `env:"TURNSTILE_SECRET_KEY,notEmpty"`
+
+	// Google login. GoogleRedirectURL is this API's /auth/google/callback and must
+	// be listed in the Google Cloud console exactly as written here.
+	GoogleClientID     string `env:"GOOGLE_CLIENT_ID,notEmpty"`
+	GoogleClientSecret string `env:"GOOGLE_CLIENT_SECRET,notEmpty"`
+	GoogleRedirectURL  string `env:"GOOGLE_REDIRECT_URL,notEmpty"`
 
 	// MailProvider picks how mails go out: "log" writes them to the log (local
 	// only), "resend" sends them through Resend with MailAPIKey and MailFrom.
@@ -162,8 +168,9 @@ func (c *Config) Log() {
 		slog.Any("ALLOWED_ORIGINS", c.AllowedOrigins),
 		slog.Duration("SESSION_TTL", c.SessionTTL),
 		slog.Int("MAX_LINKS_PER_USER", c.MaxLinksPerUser),
-		slog.Bool("SAFE_BROWSING_ENABLED", c.SafeBrowsingAPIKey != ""),
 		slog.Bool("TURNSTILE_SECRET_SET", c.TurnstileSecretKey != ""),
+		slog.String("GOOGLE_CLIENT_ID", c.GoogleClientID),
+		slog.String("GOOGLE_REDIRECT_URL", c.GoogleRedirectURL),
 		slog.String("MAIL_PROVIDER", string(c.MailProvider)),
 		slog.String("MAIL_FROM", c.MailFrom),
 	)
