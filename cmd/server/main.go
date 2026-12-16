@@ -17,6 +17,7 @@ import (
 	"github.com/katatrina/url-shortener/internal/auth"
 	"github.com/katatrina/url-shortener/internal/click"
 	"github.com/katatrina/url-shortener/internal/config"
+	"github.com/katatrina/url-shortener/internal/googleauth"
 	"github.com/katatrina/url-shortener/internal/link"
 	"github.com/katatrina/url-shortener/internal/logger"
 	"github.com/katatrina/url-shortener/internal/mail"
@@ -120,13 +121,12 @@ func run() error {
 		rateLimits.SignupMailPerIPDay,
 		loginGuard,
 		turnstileClient,
+		rateLimits.GoogleLoginPerIP,
+		googleauth.NewClient(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.GoogleRedirectURL),
+		cfg.FrontendURL,
 	)
 	userHandler := user.NewHandler(userSvc)
-	var linkThreatLookup link.ThreatLookup
-	if cfg.SafeBrowsingAPIKey != "" {
-		linkThreatLookup = safebrowsing.NewClient(cfg.SafeBrowsingAPIKey)
-	}
-	linkSvc := link.NewService(link.NewRepository(db), cfg.MaxLinksPerUser, linkThreatLookup, []string{cfg.RedirectHost})
+	linkSvc := link.NewService(link.NewRepository(db), cfg.MaxLinksPerUser, safebrowsing.NewClient(cfg.SafeBrowsingAPIKey), []string{cfg.RedirectHost})
 	linkHandler := link.NewHandler(linkSvc, cfg.ShortURLBase, clickPipeline, cfg.FrontendURL)
 
 	r := router.New(cfg, authHandler, userHandler, linkHandler, sessionSvc, rateLimits)

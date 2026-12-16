@@ -35,6 +35,45 @@ func (s *Service) CreateUser(ctx context.Context, arg CreateUserParams) (*User, 
 	return user, nil
 }
 
+type CreateUserWithIdentityParams struct {
+	Email    string
+	FullName string
+	Identity Identity
+}
+
+func (s *Service) CreateUserWithIdentity(ctx context.Context, arg CreateUserWithIdentityParams) (*User, error) {
+	id, _ := uuid.NewV7()
+
+	user, err := s.userRepo.InsertWithIdentity(ctx, InsertUserWithIdentityCommand{
+		ID:       id.String(),
+		Email:    arg.Email,
+		FullName: arg.FullName,
+		Identity: arg.Identity,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("insert user with identity: %w", err)
+	}
+
+	return user, nil
+}
+
+func (s *Service) LinkIdentity(ctx context.Context, userID string, identity Identity) error {
+	if err := s.userRepo.InsertIdentity(ctx, userID, identity); err != nil {
+		return fmt.Errorf("insert identity: %w", err)
+	}
+
+	return nil
+}
+
+func (s *Service) GetUserByIdentity(ctx context.Context, identity Identity) (*User, error) {
+	user, err := s.userRepo.FindByIdentity(ctx, identity)
+	if err != nil {
+		return nil, fmt.Errorf("find user by identity: %w", err)
+	}
+
+	return user, nil
+}
+
 func (s *Service) GetUserByEmail(ctx context.Context, email string) (*User, error) {
 	user, err := s.userRepo.FindByEmail(ctx, email)
 	if err != nil {

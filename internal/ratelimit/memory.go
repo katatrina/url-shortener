@@ -103,6 +103,7 @@ type Set struct {
 	LoginPerEmail        *MemoryStore
 	LoginFailurePerIP    *MemoryStore
 	LoginFailurePerEmail *MemoryStore
+	GoogleLoginPerIP     *MemoryStore
 
 	SendSignupCodePerIP      *MemoryStore
 	SignupPerIP              *MemoryStore
@@ -121,6 +122,7 @@ func NewSet() *Set {
 		LoginPerEmail:        NewMemoryStore(PolicyLoginPerEmail),
 		LoginFailurePerIP:    NewMemoryStore(PolicyLoginFailurePerIP),
 		LoginFailurePerEmail: NewMemoryStore(PolicyLoginFailurePerEmail),
+		GoogleLoginPerIP:     NewMemoryStore(PolicyGoogleLoginPerIP),
 
 		SendSignupCodePerIP:      NewMemoryStore(PolicySendSignupCodePerIP),
 		SignupPerIP:              NewMemoryStore(PolicySignupPerIP),
@@ -137,7 +139,7 @@ func (s *Set) RunCleanup(ctx context.Context, interval time.Duration) {
 
 	stores := []*MemoryStore{
 		s.RequestPerIP, s.RequestPerUser, s.LinkWritePerUser,
-		s.LoginPerIP, s.LoginPerEmail, s.LoginFailurePerIP, s.LoginFailurePerEmail,
+		s.LoginPerIP, s.LoginPerEmail, s.LoginFailurePerIP, s.LoginFailurePerEmail, s.GoogleLoginPerIP,
 		s.SendSignupCodePerIP, s.SignupPerIP,
 		s.SignupMailPerEmailMinute, s.SignupMailPerEmailDay, s.SignupMailPerIPDay,
 	}

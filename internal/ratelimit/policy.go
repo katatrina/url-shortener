@@ -25,6 +25,9 @@ var (
 	PolicyLoginFailurePerIP    = Policy{Limit: 3, Window: 15 * time.Minute}
 	PolicyLoginFailurePerEmail = Policy{Limit: 3, Window: 15 * time.Minute}
 
+	// Returns from Google, each costing a call to it.
+	PolicyGoogleLoginPerIP = Policy{Limit: 10, Window: time.Minute}
+
 	PolicySendSignupCodePerIP = Policy{Limit: 10, Window: time.Minute} // SendSignupCode and ResendSignupCode share this limit.
 	PolicySignupPerIP         = Policy{Limit: 10, Window: time.Minute}
 

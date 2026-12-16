@@ -62,8 +62,9 @@ func (s *Service) Login(ctx context.Context, arg LoginParams) (*AuthResult, erro
 		return nil, err
 	}
 
+	// Signed up with Google and never set a password.
 	if u.PasswordHash == nil {
-		return nil, errors.New("user has no password hash")
+		return nil, ErrCredentialsIncorrect
 	}
 
 	if err = bcrypt.CompareHashAndPassword([]byte(*u.PasswordHash), []byte(arg.Password)); err != nil {

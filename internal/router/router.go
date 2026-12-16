@@ -78,6 +78,8 @@ func newAPIEngine(
 		authGroup.POST("/signup/code/resend", signupCodeLimit, wrap(authHandler.ResendSignupCode))
 		authGroup.POST("/signup", middleware.RateLimit(limits.SignupPerIP, middleware.ByIP), wrap(authHandler.Signup))
 		authGroup.POST("/login", middleware.RateLimit(limits.LoginPerIP, middleware.ByIP), wrap(authHandler.Login))
+		authGroup.GET("/google", wrap(authHandler.GoogleLogin))
+		authGroup.GET("/google/callback", wrap(authHandler.GoogleCallback))
 		authGroup.POST("/logout", wrap(authHandler.Logout))
 	}
 

@@ -36,15 +36,20 @@ func (r *Repository) Insert(ctx context.Context, arg InsertUserCommand) (*User, 
 
 	user, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[User])
 	if err != nil {
-		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
-			if pgErr.Code == "23505" && pgErr.ConstraintName == "users_email_lower_key" {
-				return nil, ErrEmailExists
-			}
-		}
-		return nil, err
+		return nil, emailExistsOr(err)
 	}
 
 	return &user, nil
+}
+
+// emailExistsOr returns ErrEmailExists if err comes from the unique email index, else err.
+func emailExistsOr(err error) error {
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
+		if pgErr.Code == "23505" && pgErr.ConstraintName == "users_email_lower_key" {
+			return ErrEmailExists
+		}
+	}
+	return err
 }
 
 func (r *Repository) FindByEmail(ctx context.Context, email string) (*User, error) {
