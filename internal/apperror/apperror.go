@@ -20,6 +20,7 @@ const (
 	CodeLinkNotFound                    ErrorCode = "LINK_NOT_FOUND"
 	CodeDestinationURLNotAllowed        ErrorCode = "DESTINATION_URL_NOT_ALLOWED"
 	CodeDestinationURLUnsafe            ErrorCode = "DESTINATION_URL_UNSAFE"
+	CodeDestinationCheckUnavailable     ErrorCode = "DESTINATION_CHECK_UNAVAILABLE"
 	CodeUserNotFound                    ErrorCode = "USER_NOT_FOUND"
 	CodeRateLimited                     ErrorCode = "RATE_LIMITED"
 	CodeRouteNotFound                   ErrorCode = "ROUTE_NOT_FOUND"

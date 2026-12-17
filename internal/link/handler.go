@@ -150,6 +150,7 @@ func (h *Handler) UpdateLink(c *gin.Context) error {
 		UserID:         session.UserID(ctx),
 		DestinationURL: req.DestinationURL,
 		Title:          req.Title,
+		Slug:           req.Slug,
 	})
 	if err != nil {
 		return err

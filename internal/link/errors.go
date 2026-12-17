@@ -9,4 +9,6 @@ var (
 
 	ErrDestinationURLNotAllowed = errors.New("destination not allowed")
 	ErrDestinationURLUnsafe     = errors.New("destination flagged as unsafe")
+
+	ErrDestinationCheckUnavailable = errors.New("destination check unavailable")
 )
