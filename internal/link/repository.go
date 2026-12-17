@@ -40,15 +40,19 @@ func (r *Repository) Insert(ctx context.Context, arg InsertLinkCommand) (*Link, 
 
 	link, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Link])
 	if err != nil {
-		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
-			if pgErr.Code == "23505" && pgErr.ConstraintName == "links_slug_lower_key" {
-				return nil, ErrSlugExists
-			}
+		if isSlugConflict(err) {
+			return nil, ErrSlugExists
 		}
 		return nil, err
 	}
 
 	return &link, nil
+}
+
+// isSlugConflict reports whether err is a violation of the unique slug index.
+func isSlugConflict(err error) bool {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && pgErr.Code == "23505" && pgErr.ConstraintName == "links_slug_lower_key"
 }
 
 func (r *Repository) FindByIDAndUserID(ctx context.Context, id, userID string) (*Link, error) {
@@ -142,6 +146,13 @@ type UpdateLinkCommand struct {
 	UserID         string
 	DestinationURL *string // nil = unchanged
 	Title          *string // nil = unchanged, "" = clear
+	Slug           *string // nil = unchanged
+	IsCustomSlug   *bool   // nil = unchanged
+}
+
+// IsEmpty reports whether there is nothing to change.
+func (c UpdateLinkCommand) IsEmpty() bool {
+	return c == UpdateLinkCommand{ID: c.ID, UserID: c.UserID}
 }
 
 func (r *Repository) Update(ctx context.Context, arg UpdateLinkCommand) (*Link, error) {
@@ -149,15 +160,22 @@ func (r *Repository) Update(ctx context.Context, arg UpdateLinkCommand) (*Link, 
 		UPDATE links
 		SET destination_url = COALESCE($3, destination_url),
 		    title           = COALESCE($4, title),
+		    slug            = COALESCE($5, slug),
+		    is_custom_slug  = COALESCE($6, is_custom_slug),
 		    updated_at      = now()
 		WHERE id = $1 AND user_id = $2 AND blocked_at IS NULL
 		RETURNING id, user_id, slug, destination_url, title, is_custom_slug, blocked_at, created_at, updated_at,
 		          (SELECT count(*) FROM clicks WHERE clicks.link_id = links.id) AS clicks
 	`
 
-	rows, _ := r.db.Query(ctx, query, arg.ID, arg.UserID, arg.DestinationURL, arg.Title)
+	rows, _ := r.db.Query(ctx, query,
+		arg.ID, arg.UserID, arg.DestinationURL, arg.Title, arg.Slug, arg.IsCustomSlug,
+	)
 	link, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByName[Link])
 	if err != nil {
+		if isSlugConflict(err) {
+			return nil, ErrSlugExists
+		}
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrLinkNotFound
 		}

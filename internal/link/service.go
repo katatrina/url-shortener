@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -60,7 +61,7 @@ func (s *Service) CreateLink(ctx context.Context, arg CreateLinkParams) (*Link, 
 		return nil, ErrLinkQuotaExceeded
 	}
 
-	if err := s.checkDestination(ctx, arg.DestinationURL); err != nil {
+	if err := s.checkDestination(ctx, arg.DestinationURL, false); err != nil {
 		return nil, err
 	}
 
@@ -70,13 +71,19 @@ func (s *Service) CreateLink(ctx context.Context, arg CreateLinkParams) (*Link, 
 	return s.createWithGeneratedSlug(ctx, arg)
 }
 
-func (s *Service) checkDestination(ctx context.Context, destinationURL string) error {
+// checkDestination rejects destinations links may not point to. When the threat lookup itself fails,
+// failClosed decides: true returns ErrDestinationCheckUnavailable, false lets the URL through.
+func (s *Service) checkDestination(ctx context.Context, destinationURL string, failClosed bool) error {
 	if err := checkDestinationRules(destinationURL, s.blockedDomains); err != nil {
 		return err
 	}
 
 	unsafe, err := s.threatLookup.IsUnsafe(ctx, destinationURL)
 	if err != nil {
+		if failClosed {
+			slog.WarnContext(ctx, "threat lookup failed, rejecting update", slog.Any("error", err))
+			return ErrDestinationCheckUnavailable
+		}
 		// Fail open: an outage of the lookup service shouldn't stop link creation.
 		// Error level, since every failure is a link that skipped the check.
 		slog.ErrorContext(ctx, "threat lookup failed, allowing link", slog.Any("error", err))
@@ -289,15 +296,70 @@ type UpdateLinkParams struct {
 	UserID         string
 	DestinationURL *string // nil = unchanged
 	Title          *string // nil = unchanged, "" = clear
+	Slug           *string // nil = unchanged
 }
 
 func (s *Service) UpdateLink(ctx context.Context, arg UpdateLinkParams) (*Link, error) {
-	link, err := s.linkRepo.Update(ctx, UpdateLinkCommand(arg))
+	row, err := s.linkRepo.FindRowByIDAndUserID(ctx, arg.ID, arg.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("find link row: %w", err)
+	}
+	if row.BlockedAt != nil {
+		return nil, ErrLinkNotFound
+	}
+
+	// Rejects a bad slug before the destination check, which calls an external service.
+	cmd, err := newUpdateLinkCommand(row, arg)
+	if err != nil {
+		return nil, err
+	}
+	if cmd.IsEmpty() {
+		return s.GetLink(ctx, arg.ID, arg.UserID)
+	}
+
+	if cmd.DestinationURL != nil {
+		// Fail closed: the link may already be shared, and it keeps working with its old destination.
+		if err := s.checkDestination(ctx, *cmd.DestinationURL, true); err != nil {
+			if errors.Is(err, ErrDestinationURLUnsafe) {
+				slog.WarnContext(ctx, "update to unsafe destination rejected",
+					slog.String("user_id", arg.UserID),
+					slog.String("link_id", arg.ID),
+				)
+			}
+			return nil, err
+		}
+	}
+
+	link, err := s.linkRepo.Update(ctx, cmd)
 	if err != nil {
 		return nil, fmt.Errorf("update link: %w", err)
 	}
 
 	return link, nil
+}
+
+// newUpdateLinkCommand keeps only the fields of arg that differ from the stored row.
+// It returns ErrSlugExists when the slug changes to a reserved word.
+// A DestinationURL in the result must be checked before it is written.
+func newUpdateLinkCommand(cur *LinkRow, arg UpdateLinkParams) (UpdateLinkCommand, error) {
+	cmd := UpdateLinkCommand{ID: arg.ID, UserID: arg.UserID}
+
+	if arg.Title != nil && *arg.Title != cur.Title {
+		cmd.Title = arg.Title
+	}
+	if arg.DestinationURL != nil && *arg.DestinationURL != cur.DestinationURL {
+		cmd.DestinationURL = arg.DestinationURL
+	}
+	if arg.Slug != nil && *arg.Slug != cur.Slug {
+		// Slugs are case-insensitive, so a new casing is still the link's own slug.
+		if !strings.EqualFold(*arg.Slug, cur.Slug) && isReservedSlug(*arg.Slug) {
+			return UpdateLinkCommand{}, ErrSlugExists
+		}
+		cmd.Slug = arg.Slug
+		cmd.IsCustomSlug = new(true)
+	}
+
+	return cmd, nil
 }
 
 func (s *Service) DeleteLink(ctx context.Context, id, userID string) error {

@@ -75,6 +75,7 @@ type LinkStatsResponse struct {
 type UpdateLinkRequest struct {
 	DestinationURL *string `json:"destinationUrl" validate:"omitnil,http_url,max=2048"`
 	Title          *string `json:"title" validate:"omitnil,max=255"`
+	Slug           *string `json:"slug" validate:"omitnil,min=4,max=30,slug,startsnotwith=_"`
 }
 
 func (r *UpdateLinkRequest) Normalize() {
@@ -84,10 +85,13 @@ func (r *UpdateLinkRequest) Normalize() {
 	if r.Title != nil {
 		r.Title = new(strings.TrimSpace(*r.Title))
 	}
+	if r.Slug != nil {
+		r.Slug = new(strings.TrimSpace(*r.Slug))
+	}
 }
 
 func (r *UpdateLinkRequest) IsEmpty() bool {
-	return r.DestinationURL == nil && r.Title == nil
+	return r.DestinationURL == nil && r.Title == nil && r.Slug == nil
 }
 
 func newLinkResponse(l *Link, shortURLBase string) LinkResponse {

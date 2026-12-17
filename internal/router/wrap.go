@@ -66,6 +66,9 @@ func writeError(c *gin.Context, err error) {
 	case errors.Is(err, link.ErrDestinationURLUnsafe):
 		response.Fail(c, apperror.New(http.StatusUnprocessableEntity,
 			apperror.CodeDestinationURLUnsafe, "Destination is flagged as unsafe"))
+	case errors.Is(err, link.ErrDestinationCheckUnavailable):
+		response.Fail(c, apperror.New(http.StatusServiceUnavailable,
+			apperror.CodeDestinationCheckUnavailable, "Could not check the destination, please try again"))
 	case errors.Is(err, link.ErrLinkNotFound):
 		response.Fail(c, apperror.New(http.StatusNotFound,
 			apperror.CodeLinkNotFound, "Link not found"))
