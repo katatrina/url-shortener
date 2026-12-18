@@ -28,6 +28,9 @@ type Event struct {
 	ReferrerHost string
 	UserAgent    string
 	CountryCode  string
+
+	IsHeadReq bool
+	IsBot     bool
 }
 
 func NewEvent(
@@ -35,6 +38,7 @@ func NewEvent(
 	ip string,
 	referrer string,
 	userAgent string,
+	isHeadReq bool,
 ) Event {
 	id, _ := uuid.NewV7()
 	addr, _ := netip.ParseAddr(ip)
@@ -47,6 +51,7 @@ func NewEvent(
 		IP:        addr,
 		Referrer:  referrer,
 		UserAgent: userAgent,
+		IsHeadReq: isHeadReq,
 	}
 }
 
@@ -55,13 +60,13 @@ type CountryResolver interface {
 }
 
 type Pipeline struct {
-	events      chan Event
-	writer      *Writer
-	resolver    CountryResolver
-	batchSize   int
-	interval    time.Duration
-	dropped     atomic.Uint64
-	writeFailed atomic.Uint64
+	events          chan Event
+	writer          *Writer
+	countryResolver CountryResolver
+	batchSize       int
+	interval        time.Duration
+	dropped         atomic.Uint64
+	writeFailed     atomic.Uint64
 }
 
 func NewPipeline(
@@ -72,11 +77,11 @@ func NewPipeline(
 	interval time.Duration,
 ) *Pipeline {
 	return &Pipeline{
-		events:    make(chan Event, bufferSize),
-		writer:    w,
-		resolver:  r,
-		batchSize: batchSize,
-		interval:  interval,
+		events:          make(chan Event, bufferSize),
+		writer:          w,
+		countryResolver: r,
+		batchSize:       batchSize,
+		interval:        interval,
 	}
 }
 
@@ -119,20 +124,7 @@ func (p *Pipeline) Run(ctx context.Context) {
 func (p *Pipeline) flush(batch *[]Event) {
 	events := *batch
 	for i := range events {
-		e := &events[i]
-
-		if len(e.Referrer) > maxReferrerLen {
-			e.Referrer = e.Referrer[:maxReferrerLen]
-		}
-		e.Referrer = strings.ToValidUTF8(e.Referrer, "")
-		e.ReferrerHost = referrerHost(e.Referrer)
-
-		if len(e.UserAgent) > maxUserAgentLen {
-			e.UserAgent = e.UserAgent[:maxUserAgentLen]
-		}
-		e.UserAgent = strings.ToValidUTF8(e.UserAgent, "")
-
-		e.CountryCode = p.resolver.CountryCode(e.IP)
+		p.prepare(&events[i])
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), flushTimeout)
@@ -148,6 +140,25 @@ func (p *Pipeline) flush(batch *[]Event) {
 	}
 
 	*batch = (*batch)[:0]
+}
+
+// prepare classifies and normalizes an event before it is written.
+func (p *Pipeline) prepare(e *Event) {
+	// Classify on the full User-Agent, before truncation.
+	e.IsBot = isBot(e.IsHeadReq, e.UserAgent)
+
+	if len(e.Referrer) > maxReferrerLen {
+		e.Referrer = e.Referrer[:maxReferrerLen]
+	}
+	e.Referrer = strings.ToValidUTF8(e.Referrer, "")
+	e.ReferrerHost = referrerHost(e.Referrer)
+
+	if len(e.UserAgent) > maxUserAgentLen {
+		e.UserAgent = e.UserAgent[:maxUserAgentLen]
+	}
+	e.UserAgent = strings.ToValidUTF8(e.UserAgent, "")
+
+	e.CountryCode = p.countryResolver.CountryCode(e.IP)
 }
 
 func (p *Pipeline) drain(batch *[]Event) {
