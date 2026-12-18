@@ -47,7 +47,11 @@ func newRedirectEngine(cfg *config.Config, linkHandler *link.Handler) *gin.Engin
 	r.Use(middleware.Recovery(linkHandler.ServerErrorPage))
 
 	r.GET("/", linkHandler.RedirectToFrontend)
+	r.HEAD("/", linkHandler.RedirectToFrontend)
+
 	r.GET("/:slug", linkHandler.Redirect)
+	r.HEAD("/:slug", linkHandler.Redirect)
+
 	r.NoRoute(linkHandler.NotFoundPage)
 
 	return r

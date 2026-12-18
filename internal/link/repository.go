@@ -58,7 +58,7 @@ func isSlugConflict(err error) bool {
 func (r *Repository) FindByIDAndUserID(ctx context.Context, id, userID string) (*Link, error) {
 	query := `
 		SELECT l.id, l.user_id, l.slug, l.destination_url, l.title, l.is_custom_slug, l.blocked_at, l.created_at, l.updated_at,
-		       (SELECT count(*) FROM clicks WHERE clicks.link_id = l.id) AS clicks
+		       (SELECT count(*) FROM clicks WHERE clicks.link_id = l.id AND NOT is_bot) AS clicks
 		FROM links l
 		WHERE l.id = $1 AND l.user_id = $2
 	`
@@ -118,7 +118,7 @@ func (r *Repository) List(ctx context.Context, userID string) ([]Link, error) {
 		SELECT l.id, l.user_id, l.slug, l.destination_url, l.title, l.is_custom_slug, l.blocked_at, l.created_at, l.updated_at,
 		       -- A blocked link exposes no click data.
 		       CASE WHEN l.blocked_at IS NULL
-		            THEN (SELECT count(*) FROM clicks WHERE clicks.link_id = l.id)
+		            THEN (SELECT count(*) FROM clicks WHERE clicks.link_id = l.id AND NOT is_bot)
 		            ELSE 0
 		       END AS clicks
 		FROM links l
@@ -165,7 +165,7 @@ func (r *Repository) Update(ctx context.Context, arg UpdateLinkCommand) (*Link, 
 		    updated_at      = now()
 		WHERE id = $1 AND user_id = $2 AND blocked_at IS NULL
 		RETURNING id, user_id, slug, destination_url, title, is_custom_slug, blocked_at, created_at, updated_at,
-		          (SELECT count(*) FROM clicks WHERE clicks.link_id = links.id) AS clicks
+		          (SELECT count(*) FROM clicks WHERE clicks.link_id = links.id AND NOT is_bot) AS clicks
 	`
 
 	rows, _ := r.db.Query(ctx, query,

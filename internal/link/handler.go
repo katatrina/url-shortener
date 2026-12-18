@@ -208,7 +208,7 @@ func (h *Handler) Redirect(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	c.Redirect(http.StatusFound, link.DestinationURL)
 
-	e := click.NewEvent(link.ID, c.ClientIP(), c.Request.Referer(), c.Request.UserAgent())
+	e := click.NewEvent(link.ID, c.ClientIP(), c.Request.Referer(), c.Request.UserAgent(), c.Request.Method == http.MethodHead)
 	h.clickRecorder.Record(e)
 }
 

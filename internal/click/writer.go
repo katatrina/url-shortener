@@ -10,10 +10,10 @@ import (
 )
 
 const insertClicks = `
-	INSERT INTO clicks (id, link_id, clicked_at, ip_address, referrer, referrer_host, user_agent, country_code)
-	SELECT u.id, u.link_id, u.clicked_at, u.ip, u.referrer, u.referrer_host, u.user_agent, u.country
-	FROM unnest($1::uuid[], $2::uuid[], $3::timestamptz[], $4::inet[], $5::text[], $6::text[], $7::text[], $8::text[])
-	AS u(id, link_id, clicked_at, ip, referrer, referrer_host, user_agent, country)
+	INSERT INTO clicks (id, link_id, clicked_at, ip_address, referrer, referrer_host, user_agent, country_code, is_bot)
+	SELECT u.id, u.link_id, u.clicked_at, u.ip, u.referrer, u.referrer_host, u.user_agent, u.country, u.is_bot
+	FROM unnest($1::uuid[], $2::uuid[], $3::timestamptz[], $4::inet[], $5::text[], $6::text[], $7::text[], $8::text[], $9::boolean[])
+	AS u(id, link_id, clicked_at, ip, referrer, referrer_host, user_agent, country, is_bot)
 	WHERE EXISTS (SELECT 1 FROM links l WHERE l.id = u.link_id)
 `
 
@@ -38,6 +38,7 @@ func (w *Writer) WriteBatch(ctx context.Context, events []Event) error {
 	referrerHosts := make([]*string, len(events))
 	userAgents := make([]*string, len(events))
 	countryCodes := make([]*string, len(events))
+	isBots := make([]bool, len(events))
 
 	for i := range events {
 		e := &events[i]
@@ -45,6 +46,7 @@ func (w *Writer) WriteBatch(ctx context.Context, events []Event) error {
 		ids[i] = e.ID
 		linkIDs[i] = e.LinkID
 		clickedAts[i] = e.ClickedAt
+		isBots[i] = e.IsBot
 
 		if e.IP.IsValid() {
 			ips[i] = &e.IP
@@ -63,7 +65,7 @@ func (w *Writer) WriteBatch(ctx context.Context, events []Event) error {
 		}
 	}
 
-	tag, err := w.db.Exec(ctx, insertClicks, ids, linkIDs, clickedAts, ips, referrers, referrerHosts, userAgents, countryCodes)
+	tag, err := w.db.Exec(ctx, insertClicks, ids, linkIDs, clickedAts, ips, referrers, referrerHosts, userAgents, countryCodes, isBots)
 	if err != nil {
 		return err
 	}

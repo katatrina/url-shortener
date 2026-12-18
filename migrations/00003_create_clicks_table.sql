@@ -8,7 +8,8 @@ CREATE TABLE clicks (
     referrer      text,
     referrer_host text,
     user_agent    text,
-    country_code  text
+    country_code  text,
+    is_bot        boolean     NOT NULL DEFAULT false
 );
 
 -- +goose Down
