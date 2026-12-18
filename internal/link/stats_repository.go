@@ -11,7 +11,7 @@ const clickStatsSummary = `
 	SELECT count(*) FILTER (WHERE clicked_at >= $2 AND clicked_at < $3) AS clicks,
 	       count(*) FILTER (WHERE clicked_at >= $4 AND clicked_at < $5) AS previous_clicks
 	FROM clicks
-	WHERE link_id = $1 AND clicked_at >= $4 AND clicked_at < $3
+	WHERE link_id = $1 AND clicked_at >= $4 AND clicked_at < $3 AND NOT is_bot
 `
 
 const clickStatsTimeseries = `
@@ -19,7 +19,7 @@ const clickStatsTimeseries = `
 	    SELECT date_trunc($4::text, clicked_at, $5::text) AS bucket,
 	           count(*)                                   AS clicks
 	    FROM clicks
-	    WHERE link_id = $1 AND clicked_at >= $2 AND clicked_at < $3
+	    WHERE link_id = $1 AND clicked_at >= $2 AND clicked_at < $3 AND NOT is_bot
 	    GROUP BY 1
 	)
 	SELECT series.bucket,
@@ -32,7 +32,7 @@ const clickStatsTimeseries = `
 const clickStatsTopCountries = `
 	SELECT country_code AS value, count(*) AS clicks
 	FROM clicks
-	WHERE link_id = $1 AND clicked_at >= $2 AND clicked_at < $3
+	WHERE link_id = $1 AND clicked_at >= $2 AND clicked_at < $3 AND NOT is_bot
 	GROUP BY 1
 	ORDER BY clicks DESC, value NULLS LAST
 	LIMIT $4
@@ -41,7 +41,7 @@ const clickStatsTopCountries = `
 const clickStatsTopReferrers = `
 	SELECT referrer_host AS value, count(*) AS clicks
 	FROM clicks
-	WHERE link_id = $1 AND clicked_at >= $2 AND clicked_at < $3
+	WHERE link_id = $1 AND clicked_at >= $2 AND clicked_at < $3 AND NOT is_bot
 	GROUP BY 1
 	ORDER BY clicks DESC, value NULLS LAST
 	LIMIT $4
