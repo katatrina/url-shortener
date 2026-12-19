@@ -194,6 +194,7 @@ type LinkStats struct {
 
 	Clicks         int64
 	PreviousClicks *int64
+	TotalClicks    int64
 
 	Timeseries   []TimePoint
 	TopCountries []DimensionCount
@@ -236,6 +237,7 @@ func (s *Service) GetLinkStats(ctx context.Context, arg GetLinkStatsParams) (*Li
 		PreviousTo:   window.PreviousTo,
 		Granularity:  window.Bucket,
 		Clicks:       clickStats.Summary.Clicks,
+		TotalClicks:  clickStats.Summary.TotalClicks,
 		Timeseries:   clickStats.Timeseries,
 		TopCountries: clickStats.TopCountries,
 		TopReferrers: clickStats.TopReferrers,

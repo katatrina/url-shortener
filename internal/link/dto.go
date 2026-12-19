@@ -42,6 +42,8 @@ const defaultStatsRange = RangeLast7Days
 type ClickSummaryResponse struct {
 	Clicks         int64  `json:"clicks"`
 	PreviousClicks *int64 `json:"previousClicks"`
+	// TotalClicks is all-time, whatever the range.
+	TotalClicks int64 `json:"totalClicks"`
 }
 
 type TimePointResponse struct {
@@ -49,11 +51,16 @@ type TimePointResponse struct {
 	Clicks    int64     `json:"clicks"`
 }
 
-const unknownDimension = "(unknown)"
+type CountryCountResponse struct {
+	// CountryCode is null when the country is unknown.
+	CountryCode *string `json:"countryCode"`
+	Clicks      int64   `json:"clicks"`
+}
 
-type DimensionCountResponse struct {
-	Value  string `json:"value"`
-	Clicks int64  `json:"clicks"`
+type ReferrerCountResponse struct {
+	// ReferrerHost is null when the click had no usable referrer.
+	ReferrerHost *string `json:"referrerHost"`
+	Clicks       int64   `json:"clicks"`
 }
 
 type LinkStatsResponse struct {
@@ -66,10 +73,10 @@ type LinkStatsResponse struct {
 	PreviousFrom time.Time `json:"previousFrom"`
 	PreviousTo   time.Time `json:"previousTo"`
 
-	Summary      ClickSummaryResponse     `json:"summary"`
-	Timeseries   []TimePointResponse      `json:"timeseries"`
-	TopCountries []DimensionCountResponse `json:"topCountries"`
-	TopReferrers []DimensionCountResponse `json:"topReferrers"`
+	Summary      ClickSummaryResponse    `json:"summary"`
+	Timeseries   []TimePointResponse     `json:"timeseries"`
+	TopCountries []CountryCountResponse  `json:"topCountries"`
+	TopReferrers []ReferrerCountResponse `json:"topReferrers"`
 }
 
 type UpdateLinkRequest struct {
@@ -134,6 +141,16 @@ func newLinkStatsResponse(s *LinkStats, rng string, loc *time.Location) LinkStat
 		})
 	}
 
+	topCountries := make([]CountryCountResponse, 0, len(s.TopCountries))
+	for _, c := range s.TopCountries {
+		topCountries = append(topCountries, CountryCountResponse{CountryCode: c.Value, Clicks: c.Clicks})
+	}
+
+	topReferrers := make([]ReferrerCountResponse, 0, len(s.TopReferrers))
+	for _, r := range s.TopReferrers {
+		topReferrers = append(topReferrers, ReferrerCountResponse{ReferrerHost: r.Value, Clicks: r.Clicks})
+	}
+
 	return LinkStatsResponse{
 		ID:           s.LinkID,
 		Range:        rng,
@@ -146,21 +163,10 @@ func newLinkStatsResponse(s *LinkStats, rng string, loc *time.Location) LinkStat
 		Summary: ClickSummaryResponse{
 			Clicks:         s.Clicks,
 			PreviousClicks: s.PreviousClicks,
+			TotalClicks:    s.TotalClicks,
 		},
 		Timeseries:   timeseries,
-		TopCountries: newDimensionCountResponse(s.TopCountries),
-		TopReferrers: newDimensionCountResponse(s.TopReferrers),
+		TopCountries: topCountries,
+		TopReferrers: topReferrers,
 	}
-}
-
-func newDimensionCountResponse(in []DimensionCount) []DimensionCountResponse {
-	out := make([]DimensionCountResponse, 0, len(in))
-	for _, d := range in {
-		value := unknownDimension
-		if d.Value != nil {
-			value = *d.Value
-		}
-		out = append(out, DimensionCountResponse{Value: value, Clicks: d.Clicks})
-	}
-	return out
 }

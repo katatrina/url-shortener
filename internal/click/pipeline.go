@@ -55,14 +55,10 @@ func NewEvent(
 	}
 }
 
-type CountryResolver interface {
-	CountryCode(ip netip.Addr) string
-}
-
 type Pipeline struct {
 	events          chan Event
 	writer          *Writer
-	countryResolver CountryResolver
+	countryResolver *CountryResolver
 	batchSize       int
 	interval        time.Duration
 	dropped         atomic.Uint64
@@ -71,7 +67,7 @@ type Pipeline struct {
 
 func NewPipeline(
 	w *Writer,
-	r CountryResolver,
+	r *CountryResolver,
 	bufferSize int,
 	batchSize int,
 	interval time.Duration,

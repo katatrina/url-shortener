@@ -9,9 +9,10 @@ import (
 
 const clickStatsSummary = `
 	SELECT count(*) FILTER (WHERE clicked_at >= $2 AND clicked_at < $3) AS clicks,
-	       count(*) FILTER (WHERE clicked_at >= $4 AND clicked_at < $5) AS previous_clicks
+	       count(*) FILTER (WHERE clicked_at >= $4 AND clicked_at < $5) AS previous_clicks,
+	       count(*)                                                     AS total_clicks
 	FROM clicks
-	WHERE link_id = $1 AND clicked_at >= $4 AND clicked_at < $3 AND NOT is_bot
+	WHERE link_id = $1 AND NOT is_bot
 `
 
 const clickStatsTimeseries = `
