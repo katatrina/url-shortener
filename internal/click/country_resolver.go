@@ -7,24 +7,21 @@ import (
 	"github.com/oschwald/maxminddb-golang/v2"
 )
 
-type NoopResolver struct{}
-
-func (NoopResolver) CountryCode(netip.Addr) string { return "" }
-
-type MMDBResolver struct {
+type CountryResolver struct {
 	reader *maxminddb.Reader
 }
 
-func NewMMDBResolver(path string) (*MMDBResolver, error) {
+func NewCountryResolver(path string) (*CountryResolver, error) {
 	reader, err := maxminddb.Open(path)
 	if err != nil {
 		return nil, err
 	}
 
-	return &MMDBResolver{reader}, nil
+	return &CountryResolver{reader}, nil
 }
 
-func (r *MMDBResolver) CountryCode(addr netip.Addr) string {
+// CountryCode returns the ISO country code, or "" if it is unknown.
+func (r *CountryResolver) CountryCode(addr netip.Addr) string {
 	var record struct {
 		Country struct {
 			ISOCode string `maxminddb:"iso_code"`
@@ -39,6 +36,6 @@ func (r *MMDBResolver) CountryCode(addr netip.Addr) string {
 	return record.Country.ISOCode
 }
 
-func (r *MMDBResolver) Close() error {
+func (r *CountryResolver) Close() error {
 	return r.reader.Close()
 }

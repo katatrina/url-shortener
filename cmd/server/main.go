@@ -68,21 +68,15 @@ func run() error {
 	}
 	slog.Info("connected to db")
 
-	countryResolver := click.CountryResolver(click.NoopResolver{})
-	if mmdbResolver, err := click.NewMMDBResolver(countryDBPath); err != nil {
-		slog.Warn("country resolver disabled: cannot open database",
-			slog.String("path", countryDBPath),
-			slog.Any("error", err),
-		)
-	} else {
-		countryResolver = mmdbResolver
-		defer func() {
-			if err := mmdbResolver.Close(); err != nil {
-				slog.Warn("closing country database failed", slog.Any("error", err))
-			}
-		}()
-		slog.Info("country resolver enabled", slog.String("path", countryDBPath))
+	countryResolver, err := click.NewCountryResolver(countryDBPath)
+	if err != nil {
+		return fmt.Errorf("open country db %q: %w", countryDBPath, err)
 	}
+	defer func() {
+		if err := countryResolver.Close(); err != nil {
+			slog.Warn("closing country database failed", slog.Any("error", err))
+		}
+	}()
 
 	clickPipeline := click.NewPipeline(click.NewWriter(db), countryResolver,
 		clickBufferSize, clickBatchSize, clickFlushInterval)
