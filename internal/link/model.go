@@ -36,6 +36,8 @@ type Link struct {
 type ClickSummary struct {
 	Clicks         int64 `db:"clicks"`
 	PreviousClicks int64 `db:"previous_clicks"`
+	// TotalClicks is all-time.
+	TotalClicks int64 `db:"total_clicks"`
 }
 
 type TimePoint struct {
